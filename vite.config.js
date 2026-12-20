@@ -3,6 +3,10 @@ import { defineConfig, transformWithOxc } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
+  build: {
+    outDir: 'D:/FS/Development/ReactProject/ShopPOSBuild',
+    emptyOutDir: true,
+  },
   optimizeDeps: {
     rolldownOptions: {
       moduleTypes: {

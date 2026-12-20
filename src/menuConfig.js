@@ -1,0 +1,240 @@
+export const MENU_ITEMS = [
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    icon: 'dashboard',
+    path: '/dashboard',
+  },
+  {
+    id: 'sales',
+    label: 'Sales',
+    icon: 'sales',
+    children: [
+      { id: 'pos', label: 'Point of Sale', path: '/pos' },
+      {
+        id: 'invoices',
+        label: 'Invoices',
+        children: [
+          { id: 'invoices-all', label: 'All Invoices', path: '/allinvoices' },
+          {
+            id: 'invoices-pending',
+            label: 'Pending Payments',
+            path: '/pendingpayments',
+          },
+          {
+            id: 'invoices-returns',
+            label: 'Returns & Refunds',
+            path: '/returnsrefunds',
+          },
+        ],
+      },
+      {
+        id: 'quotations',
+        label: 'Quotations',
+        children: [
+          {
+            id: 'quotations-new',
+            label: 'New Quotation',
+            path: '/newquotation',
+          },
+          {
+            id: 'quotations-saved',
+            label: 'Saved Quotations',
+            path: '/savedquotations',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'inventory',
+    label: 'Inventory',
+    icon: 'inventory',
+    children: [
+      {
+        id: 'products',
+        label: 'Products',
+        children: [
+          {
+            id: 'products-list',
+            label: 'Product List',
+            path: '/productlist',
+          },
+          {
+            id: 'products-categories',
+            label: 'Categories & Brands',
+            path: '/categoriesbrands',
+          },
+          {
+            id: 'products-barcodes',
+            label: 'Barcode Labels',
+            path: '/barcodelabels',
+          },
+        ],
+      },
+      {
+        id: 'stock-control',
+        label: 'Stock Control',
+        children: [
+          {
+            id: 'stock-low',
+            label: 'Low Stock Alerts',
+            path: '/lowstockalerts',
+          },
+          {
+            id: 'stock-adjust',
+            label: 'Stock Adjustments',
+            path: '/stockadjustments',
+          },
+        ],
+      },
+      { id: 'units-pricing', label: 'Units & Pricing', path: '/unitspricing' },
+    ],
+  },
+  {
+    id: 'purchases',
+    label: 'Purchases',
+    icon: 'purchases',
+    children: [
+      {
+        id: 'purchase-orders',
+        label: 'Purchase Orders',
+        children: [
+          { id: 'po-all', label: 'All Orders', path: '/allorders' },
+          { id: 'po-receive', label: 'Receive Stock', path: '/receivestock' },
+          {
+            id: 'po-returns',
+            label: 'Purchase Returns',
+            path: '/purchasereturns',
+          },
+        ],
+      },
+      { id: 'suppliers', label: 'Suppliers', path: '/suppliers' },
+    ],
+  },
+  {
+    id: 'customers',
+    label: 'Customers',
+    icon: 'customers',
+    children: [
+      { id: 'customer-list', label: 'Customer List', path: '/customerlist' },
+      {
+        id: 'customer-ledger',
+        label: 'Credit & Ledger',
+        children: [
+          {
+            id: 'ledger-receivables',
+            label: 'Receivables',
+            path: '/receivables',
+          },
+          {
+            id: 'ledger-payments',
+            label: 'Payment History',
+            path: '/paymenthistory',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    icon: 'reports',
+    children: [
+      {
+        id: 'reports-sales',
+        label: 'Sales Reports',
+        children: [
+          { id: 'reports-daily', label: 'Daily Summary', path: '/dailysummary' },
+          {
+            id: 'reports-product',
+            label: 'By Product',
+            path: '/salesbyproduct',
+          },
+          {
+            id: 'reports-cashier',
+            label: 'By Cashier',
+            path: '/salesbycashier',
+          },
+        ],
+      },
+      {
+        id: 'reports-inventory',
+        label: 'Inventory Reports',
+        children: [
+          {
+            id: 'reports-valuation',
+            label: 'Stock Valuation',
+            path: '/stockvaluation',
+          },
+          {
+            id: 'reports-movement',
+            label: 'Movement Log',
+            path: '/movementlog',
+          },
+        ],
+      },
+      { id: 'reports-tax', label: 'Tax & Profit', path: '/taxprofit' },
+    ],
+  },
+  {
+    id: 'settings',
+    label: 'Settings',
+    icon: 'settings',
+    children: [
+      { id: 'settings-store', label: 'Store Profile', path: '/storeprofile' },
+      {
+        id: 'settings-users',
+        label: 'Users & Roles',
+        children: [
+          {
+            id: 'users-staff',
+            label: 'Staff Accounts',
+            path: '/staffaccounts',
+          },
+          {
+            id: 'users-roles',
+            label: 'Role Permissions',
+            path: '/rolepermissions',
+          },
+        ],
+      },
+      {
+        id: 'settings-printer',
+        label: 'Receipt & Printer',
+        path: '/receiptprinter',
+      },
+    ],
+  },
+]
+
+export function normalizePath(pathname) {
+  if (!pathname || pathname === '/') return '/'
+  const lower = pathname.toLowerCase()
+  return lower.endsWith('/') ? lower.slice(0, -1) : lower
+}
+
+export function findTrailById(targetId, items = MENU_ITEMS, trail = []) {
+  for (const item of items) {
+    const nextTrail = [...trail, item]
+    if (item.id === targetId) return nextTrail
+    if (item.children) {
+      const found = findTrailById(targetId, item.children, nextTrail)
+      if (found) return found
+    }
+  }
+  return null
+}
+
+export function findTrailByPath(pathname, items = MENU_ITEMS, trail = []) {
+  const target = normalizePath(pathname)
+  for (const item of items) {
+    const nextTrail = [...trail, item]
+    if (item.path && normalizePath(item.path) === target) return nextTrail
+    if (item.children) {
+      const found = findTrailByPath(target, item.children, nextTrail)
+      if (found) return found
+    }
+  }
+  return null
+}

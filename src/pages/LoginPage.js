@@ -100,13 +100,16 @@ function BrandMark() {
   )
 }
 
-export default function LoginPage() {
+export default function LoginPage({ onLogin }) {
   const [showPassword, setShowPassword] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
 
   const handleSubmit = (event) => {
     event.preventDefault()
+    if (onLogin) {
+      onLogin()
+    }
   }
 
   return (
