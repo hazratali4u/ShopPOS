@@ -1,11 +1,103 @@
 import { useState } from 'react'
-import {
-  MENU_ITEMS,
-  findTrailByPath,
-  normalizePath,
-} from '../menuConfig.js'
+import { MENU_ITEMS, findTrailByPath, normalizePath } from '../menuConfig.js'
+import AllInvoicesPage from './AllInvoicesPage.js'
+import BarcodeLabelsPage from './BarcodeLabelsPage.js'
+import CategoriesBrandsPage from './CategoriesBrandsPage.js'
+import CustomersPage from './CustomersPage.js'
+import DailySummaryPage from './DailySummaryPage.js'
+import DashboardPage from './DashboardPage.js'
+import LowStockAlertsPage from './LowStockAlertsPage.js'
+import MovementLogPage from './MovementLogPage.js'
+import NewQuotationPage from './NewQuotationPage.js'
+import PaymentHistoryPage from './PaymentHistoryPage.js'
+import PendingPaymentsPage from './PendingPaymentsPage.js'
+import PointOfSalePage from './PointOfSalePage.js'
 import ProductPage from './ProductPage.js'
+import PurchaseOrdersPage from './PurchaseOrdersPage.js'
+import PurchaseReturnsPage from './PurchaseReturnsPage.js'
+import ReceiptPrinterPage from './ReceiptPrinterPage.js'
+import ReceivablesPage from './ReceivablesPage.js'
+import ReceiveStockPage from './ReceiveStockPage.js'
+import ReturnsRefundsPage from './ReturnsRefundsPage.js'
+import RolePermissionsPage from './RolePermissionsPage.js'
+import SalesByCashierPage from './SalesByCashierPage.js'
+import SalesByProductPage from './SalesByProductPage.js'
+import SavedQuotationsPage from './SavedQuotationsPage.js'
+import StaffAccountsPage from './StaffAccountsPage.js'
+import StockAdjustmentsPage from './StockAdjustmentsPage.js'
+import StockValuationPage from './StockValuationPage.js'
+import StoreProfilePage from './StoreProfilePage.js'
+import SuppliersPage from './SuppliersPage.js'
+import TaxProfitPage from './TaxProfitPage.js'
+import UnitsPricingPage from './UnitsPricingPage.js'
 import './HomePage.css'
+
+function renderActivePage(activeId, onNavigate) {
+  switch (activeId) {
+    case 'dashboard':
+      return <DashboardPage onNavigate={onNavigate} />
+    case 'pos':
+      return <PointOfSalePage />
+    case 'invoices-all':
+      return <AllInvoicesPage />
+    case 'invoices-pending':
+      return <PendingPaymentsPage />
+    case 'invoices-returns':
+      return <ReturnsRefundsPage />
+    case 'quotations-new':
+      return <NewQuotationPage />
+    case 'quotations-saved':
+      return <SavedQuotationsPage />
+    case 'products-list':
+      return <ProductPage />
+    case 'products-categories':
+      return <CategoriesBrandsPage />
+    case 'products-barcodes':
+      return <BarcodeLabelsPage />
+    case 'stock-low':
+      return <LowStockAlertsPage />
+    case 'stock-adjust':
+      return <StockAdjustmentsPage />
+    case 'units-pricing':
+      return <UnitsPricingPage />
+    case 'po-all':
+      return <PurchaseOrdersPage />
+    case 'po-receive':
+      return <ReceiveStockPage />
+    case 'po-returns':
+      return <PurchaseReturnsPage />
+    case 'suppliers':
+      return <SuppliersPage />
+    case 'customer-list':
+      return <CustomersPage />
+    case 'ledger-receivables':
+      return <ReceivablesPage />
+    case 'ledger-payments':
+      return <PaymentHistoryPage />
+    case 'reports-daily':
+      return <DailySummaryPage />
+    case 'reports-product':
+      return <SalesByProductPage />
+    case 'reports-cashier':
+      return <SalesByCashierPage />
+    case 'reports-valuation':
+      return <StockValuationPage />
+    case 'reports-movement':
+      return <MovementLogPage />
+    case 'reports-tax':
+      return <TaxProfitPage />
+    case 'settings-store':
+      return <StoreProfilePage />
+    case 'users-staff':
+      return <StaffAccountsPage />
+    case 'users-roles':
+      return <RolePermissionsPage />
+    case 'settings-printer':
+      return <ReceiptPrinterPage />
+    default:
+      return <DashboardPage onNavigate={onNavigate} />
+  }
+}
 
 function MenuIcon({ name }) {
   const props = {
@@ -191,18 +283,22 @@ function isPlainLeftClick(event) {
   )
 }
 
-export default function HomePage({ currentPath, onNavigate, onLogout }) {
+export default function HomePage({
+  currentPath,
+  onNavigate,
+  onLogout,
+  menuItems = MENU_ITEMS,
+  employeeName = 'Staff User',
+}) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
-  const matchedTrail = findTrailByPath(currentPath)
-  const activeTrail = matchedTrail ?? [MENU_ITEMS[0]]
+  const matchedTrail = findTrailByPath(currentPath, menuItems)
+  const activeTrail = matchedTrail ?? [menuItems[0] ?? MENU_ITEMS[0]]
   const activeItem = activeTrail[activeTrail.length - 1]
   const activeId = activeItem.id
 
   const [expandedIds, setExpandedIds] = useState(() => ({
-    sales: true,
-    invoices: true,
     ...getExpandedMapForTrail(activeTrail),
   }))
   const [prevPath, setPrevPath] = useState(currentPath)
@@ -274,7 +370,7 @@ export default function HomePage({ currentPath, onNavigate, onLogout }) {
 
         <nav className="sidebar-nav">
           <ul className="nav-list nav-level-1">
-            {MENU_ITEMS.map((level1) => {
+            {menuItems.map((level1) => {
               const hasChildren = Boolean(level1.children)
               const isExpanded = Boolean(expandedIds[level1.id])
               const isActive = level1.id === activeId
@@ -457,30 +553,15 @@ export default function HomePage({ currentPath, onNavigate, onLogout }) {
           <div className="topbar-right">
             <div className="user-badge">
               <span className="user-avatar" aria-hidden="true">
-                S
+                {employeeName.charAt(0).toUpperCase()}
               </span>
-              <span className="user-name">Staff User</span>
+              <span className="user-name">{employeeName}</span>
             </div>
           </div>
         </header>
 
         <main className="content-area">
-          {activeId === 'products-list' ? (
-            <ProductPage />
-          ) : (
-            <div className="content-card">
-              <p className="content-kicker">
-                Level {activeTrail.length} Menu Selection
-              </p>
-              <h1>{activeItem.label}</h1>
-              <p className="content-description">
-                UI layout placeholder for <strong>{activeItem.label}</strong> (
-                <code>{activeItem.path}</code>). Use the left sidebar to expand
-                or collapse up to 3 levels of menus, or collapse the rail to
-                icon-only view.
-              </p>
-            </div>
-          )}
+          {renderActivePage(activeId, onNavigate)}
         </main>
       </div>
     </div>

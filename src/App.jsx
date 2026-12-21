@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react'
-import { findTrailByPath, normalizePath } from './menuConfig.js'
+import {
+  MENU_ITEMS,
+  createMenuItemsFromResponse,
+  findFirstMenuPath,
+  findTrailByPath,
+  normalizePath,
+} from './menuConfig.js'
 import HomePage from './pages/HomePage.js'
 import LoginPage from './pages/LoginPage.js'
 
@@ -12,6 +18,8 @@ function App() {
   const [pathname, setPathname] = useState(() =>
     normalizePath(window.location.pathname),
   )
+  const [menuItems, setMenuItems] = useState(MENU_ITEMS)
+  const [employeeName, setEmployeeName] = useState('Staff User')
 
   useEffect(() => {
     const handlePopState = () => {
@@ -33,20 +41,33 @@ function App() {
       document.title = 'Shop POS — Sign In'
       return
     }
-    const trail = findTrailByPath(pathname)
+    const trail = findTrailByPath(pathname, menuItems)
     const active = trail?.[trail.length - 1]
     document.title = active ? `${active.label} — Shop POS` : 'Shop POS'
-  }, [pathname])
+  }, [pathname, menuItems])
 
   if (isLoginRoute(pathname)) {
-    return <LoginPage onLogin={() => navigate('/dashboard')} />
+    return <LoginPage
+      onLogin={(loginData) => {
+        const nextMenuItems = createMenuItemsFromResponse(loginData.menus)
+        setMenuItems(nextMenuItems)
+        setEmployeeName(loginData.employeeName || 'Staff User')
+        navigate(findFirstMenuPath(nextMenuItems) || '/dashboard')
+      }}
+    />
   }
 
   return (
     <HomePage
       currentPath={pathname}
       onNavigate={navigate}
-      onLogout={() => navigate('/login')}
+      menuItems={menuItems}
+      employeeName={employeeName}
+      onLogout={() => {
+        setMenuItems(MENU_ITEMS)
+        setEmployeeName('Staff User')
+        navigate('/login')
+      }}
     />
   )
 }

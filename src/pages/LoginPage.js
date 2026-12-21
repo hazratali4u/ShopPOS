@@ -104,11 +104,74 @@ export default function LoginPage({ onLogin }) {
   const [showPassword, setShowPassword] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
 
-  const handleSubmit = (event) => {
+  const invalidCredentialsMessage = 'Invalid username or password.'
+
+  const getApiMessage = (data) =>
+    typeof data === 'string'
+      ? data
+      : data?.message || data?.Message || data?.error || data?.Error || ''
+
+  const isInvalidCredentialsMessage = (message) =>
+    /invalid|unauthorized|username|password|credential/i.test(message)
+
+  const handleSubmit = async (event) => {
     event.preventDefault()
-    if (onLogin) {
-      onLogin()
+    setErrorMessage('')
+    setIsSubmitting(true)
+
+    try {
+      const response = await fetch('https://apipos.azkopos.com/AzkoAPI/GetUserData', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          Username: username,
+          Password: password,
+          TypeID: 1,
+        }),
+      })
+
+      const data = await response.json().catch(() => null)
+      const apiMessage = getApiMessage(data)
+
+      if (!response.ok) {
+        throw new Error(
+          response.status === 401 ||
+            response.status === 403 ||
+            isInvalidCredentialsMessage(apiMessage)
+            ? invalidCredentialsMessage
+            : apiMessage || 'Unable to sign in.',
+        )
+      }
+
+      if (
+        !data ||
+        !Array.isArray(data.menus) ||
+        !data.userID ||
+        !data.token
+      ) {
+        throw new Error(
+          isInvalidCredentialsMessage(apiMessage)
+            ? invalidCredentialsMessage
+            : 'Unable to sign in. Please check your username and password.',
+        )
+      }
+
+      if (onLogin) {
+        onLogin(data)
+      }
+    } catch (error) {
+      setErrorMessage(
+        error instanceof TypeError
+          ? 'Unable to connect to the login service.'
+          : error.message || 'Unable to sign in.',
+      )
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -167,7 +230,7 @@ export default function LoginPage({ onLogin }) {
 
           <form className="login-form" onSubmit={handleSubmit}>
             <div className="field-group">
-              <label htmlFor="login-username">Email or username</label>
+              <label htmlFor="login-username">Username</label>
               <div className="input-wrapper">
                 <span className="input-icon input-icon--left">
                   <UserIcon />
@@ -177,7 +240,7 @@ export default function LoginPage({ onLogin }) {
                   name="username"
                   type="text"
                   autoComplete="username"
-                  placeholder="Enter your email or username"
+                  placeholder="Enter Username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                 />
@@ -213,9 +276,14 @@ export default function LoginPage({ onLogin }) {
               </div>
             </div>
 
-            <button type="submit" className="submit-button">
-              Sign in
+            <button type="submit" className="submit-button" disabled={isSubmitting}>
+              {isSubmitting ? 'Signing in…' : 'Sign in'}
             </button>
+            {errorMessage && (
+              <p className="login-error" role="alert">
+                {errorMessage}
+              </p>
+            )}
           </form>
 
           <p className="login-footer">

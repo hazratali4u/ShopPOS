@@ -208,6 +208,70 @@ export const MENU_ITEMS = [
   },
 ]
 
+// Convert the menu records returned by the login API into the nested shape
+// consumed by the sidebar. The API returns a flat list with parentId links.
+export function createMenuItemsFromResponse(menuRecords) {
+  if (!Array.isArray(menuRecords) || menuRecords.length === 0) {
+    return MENU_ITEMS
+  }
+
+  const activeRecords = menuRecords
+    .filter((menu) => menu && menu.isActive !== false)
+    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+
+  const byId = new Map(
+    activeRecords.map((menu) => [
+      menu.menuId,
+      {
+        id: menu.menuKey,
+        label: menu.title,
+        ...(menu.iconName ? { icon: menu.iconName } : {}),
+        ...(menu.routePath ? { path: menu.routePath } : {}),
+        children: [],
+        menuId: menu.menuId,
+        parentId: menu.parentId,
+      },
+    ]),
+  )
+
+  const roots = []
+  for (const menu of activeRecords) {
+    const item = byId.get(menu.menuId)
+    const parent = menu.parentId == null ? null : byId.get(menu.parentId)
+
+    if (parent) {
+      parent.children.push(item)
+    } else {
+      roots.push(item)
+    }
+  }
+
+  const removeEmptyChildren = (items) =>
+    items
+      .map(({ children, ...item }) => ({
+        ...item,
+        ...(children.length > 0
+          ? { children: removeEmptyChildren(children) }
+          : {}),
+      }))
+      // A parent/group without children should not appear in the sidebar.
+      // Route-backed records remain visible as valid leaf menu items.
+      .filter((item) => item.path || item.children?.length > 0)
+
+  return removeEmptyChildren(roots)
+}
+
+export function findFirstMenuPath(items = MENU_ITEMS) {
+  for (const item of items) {
+    if (item.path) return item.path
+    if (item.children) {
+      const childPath = findFirstMenuPath(item.children)
+      if (childPath) return childPath
+    }
+  }
+  return null
+}
+
 export function normalizePath(pathname) {
   if (!pathname || pathname === '/') return '/'
   const lower = pathname.toLowerCase()
