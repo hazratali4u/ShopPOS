@@ -15,7 +15,6 @@ export const MENU_ITEMS = [
         id: 'invoices',
         label: 'Invoices',
         children: [
-          { id: 'invoices-all', label: 'All Invoices', path: '/allinvoices' },
           {
             id: 'invoices-pending',
             label: 'Pending Payments',
@@ -25,22 +24,6 @@ export const MENU_ITEMS = [
             id: 'invoices-returns',
             label: 'Returns & Refunds',
             path: '/returnsrefunds',
-          },
-        ],
-      },
-      {
-        id: 'quotations',
-        label: 'Quotations',
-        children: [
-          {
-            id: 'quotations-new',
-            label: 'New Quotation',
-            path: '/newquotation',
-          },
-          {
-            id: 'quotations-saved',
-            label: 'Saved Quotations',
-            path: '/savedquotations',
           },
         ],
       },

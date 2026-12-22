@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react'
-import { PageHeader, SearchIcon } from '../components/PageWidgets.js'
-import { POS_CATALOG, formatPKR } from '../data/sampleData.js'
+import { DataTable, PageHeader, SearchIcon, StatusBadge, statusTone } from '../components/PageWidgets.js'
+import { INVOICES, POS_CATALOG, formatPKR } from '../data/sampleData.js'
 
 const CATEGORIES = ['All', ...new Set(POS_CATALOG.map((p) => p.category))]
 
 export default function PointOfSalePage() {
+  const [showNewSale, setShowNewSale] = useState(false)
+  const [invoiceSearch, setInvoiceSearch] = useState('')
+  const [invoiceStatus, setInvoiceStatus] = useState('All')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')
   const [customer, setCustomer] = useState('Walk-in Customer')
@@ -15,6 +18,17 @@ export default function PointOfSalePage() {
     { ...POS_CATALOG[4], qty: 1 },
   ])
   const [notice, setNotice] = useState('')
+
+  const invoiceRows = useMemo(() => {
+    const query = invoiceSearch.trim().toLowerCase()
+    return INVOICES.filter((invoice) => {
+      const statusOk = invoiceStatus === 'All' || invoice.status === invoiceStatus
+      const queryOk = !query
+        || invoice.id.toLowerCase().includes(query)
+        || invoice.customer.toLowerCase().includes(query)
+      return statusOk && queryOk
+    })
+  }, [invoiceSearch, invoiceStatus])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -62,6 +76,11 @@ export default function PointOfSalePage() {
     )
   }
 
+  const updatePrice = (id, value) => {
+    const nextPrice = Math.max(0, Number(value) || 0)
+    setCart((prev) => prev.map((item) => (item.id === id ? { ...item, price: nextPrice } : item)))
+  }
+
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0)
   const discount = (subtotal * (Number(discountPct) || 0)) / 100
   const total = Math.max(0, subtotal - discount)
@@ -73,30 +92,103 @@ export default function PointOfSalePage() {
     setDiscountPct(0)
   }
 
+  if (!showNewSale) {
+    return (
+      <section className="ui-page">
+        <PageHeader kicker="Sales" title="Invoices" badge={`${invoiceRows.length} records`}>
+          <button type="button" className="ui-btn ui-btn--primary" onClick={() => setShowNewSale(true)}>
+            + Add new Sale
+          </button>
+        </PageHeader>
+
+        <div className="ui-toolbar pos-invoice-toolbar">
+          <div className="ui-search">
+            <span className="ui-search-icon"><SearchIcon /></span>
+            <input
+              className="ui-input"
+              placeholder="Search invoice or customer..."
+              value={invoiceSearch}
+              onChange={(event) => setInvoiceSearch(event.target.value)}
+              aria-label="Search invoices by number or customer"
+            />
+          </div>
+          <select className="ui-select" value={invoiceStatus} onChange={(event) => setInvoiceStatus(event.target.value)}>
+            <option value="All">All Statuses</option>
+            <option>Paid</option>
+            <option>Partial</option>
+            <option>Pending</option>
+            <option>Overdue</option>
+            <option>Refunded</option>
+          </select>
+        </div>
+
+        <DataTable
+          columns={[
+            { key: 'id', label: 'Invoice #', render: (invoice) => <span className="ui-code">{invoice.id}</span> },
+            { key: 'date', label: 'Date', nowrap: true },
+            { key: 'customer', label: 'Customer', render: (invoice) => <span className="ui-strong">{invoice.customer}</span> },
+            { key: 'cashier', label: 'Cashier' },
+            { key: 'items', label: 'Items', align: 'right' },
+            { key: 'method', label: 'Method' },
+            { key: 'total', label: 'Total', align: 'right', nowrap: true, render: (invoice) => <strong>{formatPKR(invoice.total)}</strong> },
+            { key: 'status', label: 'Status', render: (invoice) => <StatusBadge label={invoice.status} tone={statusTone(invoice.status)} /> },
+          ]}
+          rows={invoiceRows}
+        />
+      </section>
+    )
+  }
+
   return (
     <section className="ui-page">
-      <PageHeader kicker="Sales" title="Point of Sale" badge={`${cart.reduce((s, i) => s + i.qty, 0)} items`}>
-        <div className="ui-search">
-          <span className="ui-search-icon"><SearchIcon /></span>
-          <input
-            className="ui-input"
-            type="text"
-            placeholder="Scan barcode or search..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={handleSearchKeyDown}
-            aria-label="Search products by name or SKU"
-          />
-        </div>
-        <select className="ui-select" value={category} onChange={(e) => setCategory(e.target.value)}>
-          {CATEGORIES.map((c) => <option key={c} value={c}>{c === 'All' ? 'All Categories' : c}</option>)}
-        </select>
+      <PageHeader kicker="Sales / New Sale" title="Point of Sale" badge={`${cart.reduce((s, i) => s + i.qty, 0)} items`}>
+        <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setShowNewSale(false)}>
+          Back to Invoices
+        </button>
       </PageHeader>
 
       {notice && <div className="ui-notice">{notice}</div>}
 
       <div className="pos-layout">
-        <div className="pos-products-panel">
+        <div className="pos-catalog-column">
+          <div className="pos-product-search">
+            <div className="ui-search">
+              <span className="ui-search-icon"><SearchIcon /></span>
+              <input
+                className="ui-input"
+                type="text"
+                placeholder="Scan barcode or search products..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={handleSearchKeyDown}
+                aria-label="Search products by name or SKU"
+              />
+            </div>
+          </div>
+
+          <div className="pos-categories-panel">
+            <div className="pos-products-head">
+              <div>
+                <h2>Categories</h2>
+                <p>Filter products by category.</p>
+              </div>
+            </div>
+            <div className="pos-category-buttons" role="group" aria-label="Product categories">
+              {CATEGORIES.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  className={`pos-category-btn ${category === item ? 'pos-category-btn--active' : ''}`}
+                  onClick={() => setCategory(item)}
+                  aria-pressed={category === item}
+                >
+                  {item === 'All' ? 'All Products' : item}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="pos-products-panel">
           <div className="pos-products-head">
             <div>
               <h2>Products</h2>
@@ -125,6 +217,7 @@ export default function PointOfSalePage() {
               ))}
             </div>
           )}
+          </div>
         </div>
 
         <div className="ui-card">
@@ -168,14 +261,29 @@ export default function PointOfSalePage() {
               <div className="pos-cart-items">
                 {cart.map((item) => (
                   <div key={item.id} className="pos-cart-row">
-                    <div>
+                    <div className="pos-cart-info">
                       <div className="ui-strong">{item.name}</div>
-                      <div className="ui-toggle-desc">{formatPKR(item.price)} / {item.unit}</div>
+                      <label className="pos-price-field">
+                        <span>Unit price</span>
+                        <input
+                          className="ui-input"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={item.price}
+                          onChange={(event) => updatePrice(item.id, event.target.value)}
+                          aria-label={`Unit price for ${item.name}`}
+                        />
+                        <span>/ {item.unit}</span>
+                      </label>
                     </div>
-                    <div className="pos-qty-ctrl">
+                    <div className="pos-cart-actions">
+                      <span className="pos-line-total">{formatPKR(item.price * item.qty)}</span>
+                      <div className="pos-qty-ctrl">
                       <button type="button" className="pos-qty-btn" onClick={() => updateQty(item.id, -1)}>-</button>
                       <span className="ui-strong">{item.qty}</span>
                       <button type="button" className="pos-qty-btn" onClick={() => updateQty(item.id, 1)}>+</button>
+                      </div>
                     </div>
                   </div>
                 ))}

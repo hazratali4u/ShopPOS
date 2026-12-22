@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { MENU_ITEMS, findTrailByPath, normalizePath } from '../menuConfig.js'
-import AllInvoicesPage from './AllInvoicesPage.js'
 import BarcodeLabelsPage from './BarcodeLabelsPage.js'
 import CategoriesBrandsPage from './CategoriesBrandsPage.js'
 import CustomersPage from './CustomersPage.js'
@@ -8,7 +7,6 @@ import DailySummaryPage from './DailySummaryPage.js'
 import DashboardPage from './DashboardPage.js'
 import LowStockAlertsPage from './LowStockAlertsPage.js'
 import MovementLogPage from './MovementLogPage.js'
-import NewQuotationPage from './NewQuotationPage.js'
 import PaymentHistoryPage from './PaymentHistoryPage.js'
 import PendingPaymentsPage from './PendingPaymentsPage.js'
 import PointOfSalePage from './PointOfSalePage.js'
@@ -22,7 +20,6 @@ import ReturnsRefundsPage from './ReturnsRefundsPage.js'
 import RolePermissionsPage from './RolePermissionsPage.js'
 import SalesByCashierPage from './SalesByCashierPage.js'
 import SalesByProductPage from './SalesByProductPage.js'
-import SavedQuotationsPage from './SavedQuotationsPage.js'
 import StaffAccountsPage from './StaffAccountsPage.js'
 import StockAdjustmentsPage from './StockAdjustmentsPage.js'
 import StockValuationPage from './StockValuationPage.js'
@@ -38,16 +35,10 @@ function renderActivePage(activeId, onNavigate) {
       return <DashboardPage onNavigate={onNavigate} />
     case 'pos':
       return <PointOfSalePage />
-    case 'invoices-all':
-      return <AllInvoicesPage />
     case 'invoices-pending':
       return <PendingPaymentsPage />
     case 'invoices-returns':
       return <ReturnsRefundsPage />
-    case 'quotations-new':
-      return <NewQuotationPage />
-    case 'quotations-saved':
-      return <SavedQuotationsPage />
     case 'products-list':
       return <ProductPage />
     case 'products-categories':
