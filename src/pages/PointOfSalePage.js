@@ -36,6 +36,24 @@ export default function PointOfSalePage() {
     })
   }
 
+  const handleSearchKeyDown = (event) => {
+    if (event.key !== 'Enter') return
+
+    const query = search.trim().toLowerCase()
+    if (!query) return
+
+    const product = POS_CATALOG.find(
+      (item) => item.sku.toLowerCase() === query || item.name.toLowerCase() === query,
+    )
+
+    if (product) {
+      addToCart(product)
+      setSearch('')
+    } else {
+      setNotice('No product found. Search by product name or SKU.')
+    }
+  }
+
   const updateQty = (id, delta) => {
     setCart((prev) =>
       prev
@@ -66,6 +84,8 @@ export default function PointOfSalePage() {
             placeholder="Scan barcode or search..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={handleSearchKeyDown}
+            aria-label="Search products by name or SKU"
           />
         </div>
         <select className="ui-select" value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -76,20 +96,35 @@ export default function PointOfSalePage() {
       {notice && <div className="ui-notice">{notice}</div>}
 
       <div className="pos-layout">
-        <div className="pos-products-grid">
-          {filtered.map((product) => (
-            <button
-              key={product.id}
-              type="button"
-              className="pos-product-tile"
-              onClick={() => addToCart(product)}
-            >
-              <span className="pos-tile-cat">{product.category}</span>
-              <span className="pos-tile-name">{product.name}</span>
-              <span className="ui-code">{product.sku}</span>
-              <span className="pos-tile-price">{formatPKR(product.price)}</span>
-            </button>
-          ))}
+        <div className="pos-products-panel">
+          <div className="pos-products-head">
+            <div>
+              <h2>Products</h2>
+              <p>Select a product to add it to the current order.</p>
+            </div>
+            <span className="ui-count-badge">{filtered.length} available</span>
+          </div>
+          {filtered.length === 0 ? (
+            <div className="ui-empty">No products match your search or category.</div>
+          ) : (
+            <div className="pos-products-grid">
+              {filtered.map((product) => (
+                <button
+                  key={product.id}
+                  type="button"
+                  className="pos-product-tile"
+                  onClick={() => addToCart(product)}
+                  aria-label={`Add ${product.name} to order`}
+                >
+                  <span className="pos-tile-cat">{product.category}</span>
+                  <span className="pos-tile-name">{product.name}</span>
+                  <span className="ui-code">{product.sku}</span>
+                  <span className="pos-tile-price">{formatPKR(product.price)}</span>
+                  <span className="pos-add-item">+ Add item</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="ui-card">
