@@ -576,20 +576,47 @@
   gap: 14px;
 }
 
-.pos-invoice-toolbar {
-  justify-content: flex-end;
+.pos-load-invoices-panel {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #ffffff;
 }
 
-.pos-back-btn {
-  background: #f8fafc;
-  border-color: #94a3b8;
+.pos-load-invoices-panel h2 {
+  margin: 0;
+  font-size: 16px;
+  color: #0f172a;
 }
 
-.pos-back-btn:hover {
-  border-color: transparent;
-  background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
-  color: #ffffff;
-  box-shadow: 0 6px 14px -6px rgba(13, 148, 136, 0.5);
+.pos-load-invoices-panel p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.pos-load-invoices-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.pos-load-invoices-controls .ui-field {
+  min-width: 170px;
+}
+
+.pos-show-sale-btn {
+  align-self: flex-start;
+}
+
+.ui-table-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .pos-product-search {

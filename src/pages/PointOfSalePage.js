@@ -5,11 +5,12 @@ import { INVOICES, POS_CATALOG, formatPKR } from '../data/sampleData.js'
 const CATEGORIES = ['All', ...new Set(POS_CATALOG.map((p) => p.category))]
 
 export default function PointOfSalePage() {
-  const [showNewSale, setShowNewSale] = useState(false)
-  const [invoiceSearch, setInvoiceSearch] = useState('')
-  const [invoiceStatus, setInvoiceStatus] = useState('All')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')
+  const [invoiceDate, setInvoiceDate] = useState('2026-12-20')
+  const [loadedInvoices, setLoadedInvoices] = useState([])
+  const [hasLoadedInvoices, setHasLoadedInvoices] = useState(false)
+  const [showPointOfSale, setShowPointOfSale] = useState(true)
   const [customer, setCustomer] = useState('Walk-in Customer')
   const [paymentMethod, setPaymentMethod] = useState('Cash')
   const [discountPct, setDiscountPct] = useState(0)
@@ -18,17 +19,6 @@ export default function PointOfSalePage() {
     { ...POS_CATALOG[4], qty: 1 },
   ])
   const [notice, setNotice] = useState('')
-
-  const invoiceRows = useMemo(() => {
-    const query = invoiceSearch.trim().toLowerCase()
-    return INVOICES.filter((invoice) => {
-      const statusOk = invoiceStatus === 'All' || invoice.status === invoiceStatus
-      const queryOk = !query
-        || invoice.id.toLowerCase().includes(query)
-        || invoice.customer.toLowerCase().includes(query)
-      return statusOk && queryOk
-    })
-  }, [invoiceSearch, invoiceStatus])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -92,36 +82,64 @@ export default function PointOfSalePage() {
     setDiscountPct(0)
   }
 
-  if (!showNewSale) {
-    return (
-      <section className="ui-page">
-        <PageHeader kicker="Sales" title="Invoices" badge={`${invoiceRows.length} records`}>
-          <button type="button" className="ui-btn ui-btn--primary" onClick={() => setShowNewSale(true)}>
-            + Add new Sale
-          </button>
-        </PageHeader>
+  const handleLoadInvoices = () => {
+    setLoadedInvoices(INVOICES.filter((invoice) => invoice.date === invoiceDate))
+    setHasLoadedInvoices(true)
+    setShowPointOfSale(false)
+  }
 
-        <div className="ui-toolbar pos-invoice-toolbar">
-          <div className="ui-search">
-            <span className="ui-search-icon"><SearchIcon /></span>
+  const handleDeleteInvoice = (invoiceId) => {
+    window.confirm(`Are you sure you want to delete ${invoiceId}?`)
+  }
+
+  const handleEditInvoice = (invoice) => {
+    const itemCount = Math.max(1, Number(invoice.items) || 1)
+    const products = POS_CATALOG.slice(0, Math.min(itemCount, 3))
+    const editCart = products.map((product, index) => ({
+      ...product,
+      qty: index === 0 ? itemCount - products.length + 1 : 1,
+    }))
+
+    setCustomer(invoice.customer)
+    setPaymentMethod(invoice.method)
+    setInvoiceDate(invoice.date)
+    setCart(editCart)
+    setDiscountPct(0)
+    setNotice(`Loaded ${invoice.id} for editing.`)
+    setShowPointOfSale(true)
+    setHasLoadedInvoices(false)
+    setLoadedInvoices([])
+  }
+
+  return (
+    <section className="ui-page">
+      <PageHeader kicker="Sales" title="Point of Sale" badge={`${cart.reduce((s, i) => s + i.qty, 0)} items`} />
+
+      {notice && <div className="ui-notice">{notice}</div>}
+
+      <div className="pos-load-invoices-panel">
+        <div>
+          <h2>Load Invoices</h2>
+          <p>Choose a date to view all invoices recorded on that day.</p>
+        </div>
+        <div className="pos-load-invoices-controls">
+          <div className="ui-field">
+            <label htmlFor="pos-invoice-date">Invoice date</label>
             <input
+              id="pos-invoice-date"
               className="ui-input"
-              placeholder="Search invoice or customer..."
-              value={invoiceSearch}
-              onChange={(event) => setInvoiceSearch(event.target.value)}
-              aria-label="Search invoices by number or customer"
+              type="date"
+              value={invoiceDate}
+              onChange={(event) => setInvoiceDate(event.target.value)}
             />
           </div>
-          <select className="ui-select" value={invoiceStatus} onChange={(event) => setInvoiceStatus(event.target.value)}>
-            <option value="All">All Statuses</option>
-            <option>Paid</option>
-            <option>Partial</option>
-            <option>Pending</option>
-            <option>Overdue</option>
-            <option>Refunded</option>
-          </select>
+          <button type="button" className="ui-btn ui-btn--primary" onClick={handleLoadInvoices}>
+            Load Invoices
+          </button>
         </div>
+      </div>
 
+      {hasLoadedInvoices && (
         <DataTable
           columns={[
             { key: 'id', label: 'Invoice #', render: (invoice) => <span className="ui-code">{invoice.id}</span> },
@@ -132,24 +150,40 @@ export default function PointOfSalePage() {
             { key: 'method', label: 'Method' },
             { key: 'total', label: 'Total', align: 'right', nowrap: true, render: (invoice) => <strong>{formatPKR(invoice.total)}</strong> },
             { key: 'status', label: 'Status', render: (invoice) => <StatusBadge label={invoice.status} tone={statusTone(invoice.status)} /> },
+            {
+              key: 'actions',
+              label: 'Actions',
+              render: (invoice) => (
+                <div className="ui-table-actions">
+                  <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => handleEditInvoice(invoice)}>
+                    Edit
+                  </button>
+                  <button type="button" className="ui-btn ui-btn--danger ui-btn--sm" onClick={() => handleDeleteInvoice(invoice.id)}>
+                    Delete
+                  </button>
+                </div>
+              ),
+            },
           ]}
-          rows={invoiceRows}
+          rows={loadedInvoices}
         />
-      </section>
-    )
-  }
+      )}
 
-  return (
-    <section className="ui-page">
-      <PageHeader kicker="Sales / New Sale" title="Point of Sale" badge={`${cart.reduce((s, i) => s + i.qty, 0)} items`}>
-        <button type="button" className="ui-btn ui-btn--secondary pos-back-btn" onClick={() => setShowNewSale(false)}>
-          Back to Invoices
+      {!showPointOfSale && hasLoadedInvoices && (
+        <button
+          type="button"
+          className="ui-btn ui-btn--primary pos-show-sale-btn"
+          onClick={() => {
+            setShowPointOfSale(true)
+            setHasLoadedInvoices(false)
+            setLoadedInvoices([])
+          }}
+        >
+          Back to Point Of Sale
         </button>
-      </PageHeader>
+      )}
 
-      {notice && <div className="ui-notice">{notice}</div>}
-
-      <div className="pos-layout">
+      {showPointOfSale && <div className="pos-layout">
         <div className="pos-catalog-column">
           <div className="pos-product-search">
             <div className="ui-search">
@@ -189,34 +223,34 @@ export default function PointOfSalePage() {
           </div>
 
           <div className="pos-products-panel">
-          <div className="pos-products-head">
-            <div>
-              <h2>Products</h2>
-              <p>Select a product to add it to the current order.</p>
+            <div className="pos-products-head">
+              <div>
+                <h2>Products</h2>
+                <p>Select a product to add it to the current order.</p>
+              </div>
+              <span className="ui-count-badge">{filtered.length} available</span>
             </div>
-            <span className="ui-count-badge">{filtered.length} available</span>
-          </div>
-          {filtered.length === 0 ? (
-            <div className="ui-empty">No products match your search or category.</div>
-          ) : (
-            <div className="pos-products-grid">
-              {filtered.map((product) => (
-                <button
-                  key={product.id}
-                  type="button"
-                  className="pos-product-tile"
-                  onClick={() => addToCart(product)}
-                  aria-label={`Add ${product.name} to order`}
-                >
-                  <span className="pos-tile-cat">{product.category}</span>
-                  <span className="pos-tile-name">{product.name}</span>
-                  <span className="ui-code">{product.sku}</span>
-                  <span className="pos-tile-price">{formatPKR(product.price)}</span>
-                  <span className="pos-add-item">+ Add item</span>
-                </button>
-              ))}
-            </div>
-          )}
+            {filtered.length === 0 ? (
+              <div className="ui-empty">No products match your search or category.</div>
+            ) : (
+              <div className="pos-products-grid">
+                {filtered.map((product) => (
+                  <button
+                    key={product.id}
+                    type="button"
+                    className="pos-product-tile"
+                    onClick={() => addToCart(product)}
+                    aria-label={`Add ${product.name} to order`}
+                  >
+                    <span className="pos-tile-cat">{product.category}</span>
+                    <span className="pos-tile-name">{product.name}</span>
+                    <span className="ui-code">{product.sku}</span>
+                    <span className="pos-tile-price">{formatPKR(product.price)}</span>
+                    <span className="pos-add-item">+ Add item</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -250,6 +284,7 @@ export default function PointOfSalePage() {
                   <option>Card</option>
                   <option>EasyPaisa</option>
                   <option>JazzCash</option>
+                  <option>Bank</option>
                   <option>Credit</option>
                 </select>
               </div>
@@ -325,7 +360,7 @@ export default function PointOfSalePage() {
             </button>
           </div>
         </div>
-      </div>
+      </div>}
     </section>
   )
 }
