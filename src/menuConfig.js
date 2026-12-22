@@ -195,11 +195,11 @@ export const MENU_ITEMS = [
 // consumed by the sidebar. The API returns a flat list with parentId links.
 export function createMenuItemsFromResponse(menuRecords) {
   if (!Array.isArray(menuRecords) || menuRecords.length === 0) {
-    return MENU_ITEMS
+    return []
   }
 
   const activeRecords = menuRecords
-    .filter((menu) => menu && menu.isActive !== false)
+    .filter((menu) => menu && Number(menu.IsActive ?? menu.isActive) === 0)
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
 
   const byId = new Map(

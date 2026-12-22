@@ -162,7 +162,11 @@ export default function LoginPage({ onLogin }) {
       }
 
       if (onLogin) {
-        onLogin(data)
+        const visibleMenus = data.menus.filter(
+          (menu) => Number(menu?.IsActive ?? menu?.isActive) === 0,
+        )
+
+        onLogin({ ...data, menus: visibleMenus })
       }
     } catch (error) {
       setErrorMessage(

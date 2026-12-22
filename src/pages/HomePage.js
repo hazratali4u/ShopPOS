@@ -86,7 +86,7 @@ function renderActivePage(activeId, onNavigate) {
     case 'settings-printer':
       return <ReceiptPrinterPage />
     default:
-      return <DashboardPage onNavigate={onNavigate} />
+      return null
   }
 }
 
@@ -285,9 +285,9 @@ export default function HomePage({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const matchedTrail = findTrailByPath(currentPath, menuItems)
-  const activeTrail = matchedTrail ?? [menuItems[0] ?? MENU_ITEMS[0]]
+  const activeTrail = matchedTrail ?? (menuItems[0] ? [menuItems[0]] : [])
   const activeItem = activeTrail[activeTrail.length - 1]
-  const activeId = activeItem.id
+  const activeId = activeItem?.id
 
   const [expandedIds, setExpandedIds] = useState(() => ({
     ...getExpandedMapForTrail(activeTrail),
@@ -342,6 +342,7 @@ export default function HomePage({
       <aside
         className={`sidebar ${sidebarCollapsed ? 'is-collapsed' : ''} ${mobileMenuOpen ? 'is-mobile-open' : ''}`}
         aria-label="Main navigation"
+        hidden={menuItems.length === 0}
       >
         <div className="sidebar-brand">
           <span className="sidebar-brand-icon">
@@ -516,6 +517,7 @@ export default function HomePage({
               className="mobile-menu-btn"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open menu"
+              hidden={menuItems.length === 0}
             >
               <SidebarToggleIcon />
             </button>
