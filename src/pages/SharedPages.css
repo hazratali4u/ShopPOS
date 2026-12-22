@@ -580,6 +580,18 @@
   justify-content: flex-end;
 }
 
+.pos-back-btn {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.pos-back-btn:hover {
+  border-color: transparent;
+  background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 14px -6px rgba(13, 148, 136, 0.5);
+}
+
 .pos-product-search {
   padding: 14px 18px;
   border: 1px solid #e2e8f0;

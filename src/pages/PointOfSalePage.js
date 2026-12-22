@@ -142,7 +142,7 @@ export default function PointOfSalePage() {
   return (
     <section className="ui-page">
       <PageHeader kicker="Sales / New Sale" title="Point of Sale" badge={`${cart.reduce((s, i) => s + i.qty, 0)} items`}>
-        <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setShowNewSale(false)}>
+        <button type="button" className="ui-btn ui-btn--secondary pos-back-btn" onClick={() => setShowNewSale(false)}>
           Back to Invoices
         </button>
       </PageHeader>
