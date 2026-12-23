@@ -29,7 +29,7 @@ import TaxProfitPage from './TaxProfitPage.js'
 import UnitsPricingPage from './UnitsPricingPage.js'
 import './HomePage.css'
 
-function renderActivePage(activeId, onNavigate) {
+function renderActivePage(activeId, onNavigate, loginData) {
   switch (activeId) {
     case 'dashboard':
       return <DashboardPage onNavigate={onNavigate} />
@@ -42,7 +42,7 @@ function renderActivePage(activeId, onNavigate) {
     case 'products-list':
       return <ProductPage />
     case 'products-categories':
-      return <CategoriesBrandsPage />
+      return <CategoriesBrandsPage loginData={loginData} />
     case 'products-barcodes':
       return <BarcodeLabelsPage />
     case 'stock-low':
@@ -280,6 +280,7 @@ export default function HomePage({
   onLogout,
   menuItems = MENU_ITEMS,
   employeeName = 'Staff User',
+  loginData,
 }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -554,7 +555,7 @@ export default function HomePage({
         </header>
 
         <main className="content-area">
-          {renderActivePage(activeId, onNavigate)}
+          {renderActivePage(activeId, onNavigate, loginData)}
         </main>
       </div>
     </div>

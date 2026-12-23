@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { API_BASE_URL, normalizeApiSession, saveApiSession } from '../api/apiConfig.js'
 import './LoginPage.css'
 
 function EyeIcon() {
@@ -123,7 +124,7 @@ export default function LoginPage({ onLogin }) {
     setIsSubmitting(true)
 
     try {
-      const response = await fetch('https://apipos.azkopos.com/AzkoAPI/GetUserData', {
+      const response = await fetch(`${API_BASE_URL}/GetUserData`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -148,12 +149,9 @@ export default function LoginPage({ onLogin }) {
         )
       }
 
-      if (
-        !data ||
-        !Array.isArray(data.menus) ||
-        !data.userID ||
-        !data.token
-      ) {
+      const apiSession = normalizeApiSession(data)
+
+      if (!data || !Array.isArray(data.menus) || !apiSession.userID || !apiSession.token) {
         throw new Error(
           isInvalidCredentialsMessage(apiMessage)
             ? invalidCredentialsMessage
@@ -166,7 +164,16 @@ export default function LoginPage({ onLogin }) {
           (menu) => Number(menu?.IsActive ?? menu?.isActive) === 0,
         )
 
-        onLogin({ ...data, menus: visibleMenus })
+        const savedSession = saveApiSession({
+          ...data,
+          ...apiSession,
+        })
+
+        onLogin({
+          ...data,
+          ...savedSession,
+          menus: visibleMenus,
+        })
       }
     } catch (error) {
       setErrorMessage(

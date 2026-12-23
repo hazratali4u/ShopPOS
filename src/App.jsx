@@ -8,6 +8,7 @@ import {
 } from './menuConfig.js'
 import HomePage from './pages/HomePage.js'
 import LoginPage from './pages/LoginPage.js'
+import { clearApiSession, getApiSession } from './api/apiConfig.js'
 
 function isLoginRoute(pathname) {
   const normalized = normalizePath(pathname)
@@ -20,6 +21,7 @@ function App() {
   )
   const [menuItems, setMenuItems] = useState(MENU_ITEMS)
   const [employeeName, setEmployeeName] = useState('Staff User')
+  const [loginData, setLoginData] = useState(getApiSession)
 
   useEffect(() => {
     const handlePopState = () => {
@@ -52,6 +54,7 @@ function App() {
         const nextMenuItems = createMenuItemsFromResponse(loginData.menus)
         setMenuItems(nextMenuItems)
         setEmployeeName(loginData.employeeName || 'Staff User')
+        setLoginData(loginData)
         navigate(findFirstMenuPath(nextMenuItems) || '/dashboard')
       }}
     />
@@ -63,9 +66,12 @@ function App() {
       onNavigate={navigate}
       menuItems={menuItems}
       employeeName={employeeName}
+      loginData={loginData}
       onLogout={() => {
         setMenuItems(MENU_ITEMS)
         setEmployeeName('Staff User')
+        setLoginData(null)
+        clearApiSession()
         navigate('/login')
       }}
     />
