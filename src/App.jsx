@@ -38,17 +38,25 @@ function App() {
     setPathname(next)
   }
 
+  const isAuthenticated = Boolean(loginData?.userID && loginData?.token)
+
   useEffect(() => {
-    if (isLoginRoute(pathname)) {
+    if (!isLoginRoute(pathname) && !isAuthenticated) {
+      navigate('/login')
+    }
+  }, [pathname, isAuthenticated])
+
+  useEffect(() => {
+    if (isLoginRoute(pathname) || !isAuthenticated) {
       document.title = 'Shop POS — Sign In'
       return
     }
     const trail = findTrailByPath(pathname, menuItems)
     const active = trail?.[trail.length - 1]
     document.title = active ? `${active.label} — Shop POS` : 'Shop POS'
-  }, [pathname, menuItems])
+  }, [pathname, menuItems, isAuthenticated])
 
-  if (isLoginRoute(pathname)) {
+  if (isLoginRoute(pathname) || !isAuthenticated) {
     return <LoginPage
       onLogin={(loginData) => {
         const nextMenuItems = createMenuItemsFromResponse(loginData.menus)

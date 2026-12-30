@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { API_BASE_URL, normalizeApiSession, saveApiSession } from '../api/apiConfig.js'
+import { normalizeApiSession, saveApiSession } from '../api/apiConfig.js'
+import { apiFetch, getApiMessage } from '../api/apiFetch.js'
 import './LoginPage.css'
 
 function EyeIcon() {
@@ -110,11 +111,6 @@ export default function LoginPage({ onLogin }) {
 
   const invalidCredentialsMessage = 'Invalid username or password.'
 
-  const getApiMessage = (data) =>
-    typeof data === 'string'
-      ? data
-      : data?.message || data?.Message || data?.error || data?.Error || ''
-
   const isInvalidCredentialsMessage = (message) =>
     /invalid|unauthorized|username|password|credential/i.test(message)
 
@@ -124,28 +120,21 @@ export default function LoginPage({ onLogin }) {
     setIsSubmitting(true)
 
     try {
-      const response = await fetch(`${API_BASE_URL}/GetUserData`, {
+      const { data, ok, error } = await apiFetch('/GetUserData', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+        body: {
           Username: username,
           Password: password,
           TypeID: 1,
-        }),
+        },
+        skipAuth: true,
       })
 
-      const data = await response.json().catch(() => null)
       const apiMessage = getApiMessage(data)
 
-      if (!response.ok) {
+      if (!ok) {
         throw new Error(
-          response.status === 401 ||
-            response.status === 403 ||
-            isInvalidCredentialsMessage(apiMessage)
-            ? invalidCredentialsMessage
-            : apiMessage || 'Unable to sign in.',
+          error || apiMessage || 'Unable to sign in.',
         )
       }
 

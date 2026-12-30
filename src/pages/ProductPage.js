@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { apiGetRecord, isAbortError } from '../api/apiFetch.js'
 import './ProductPage.css'
 
 const INITIAL_PRODUCTS = [
@@ -104,21 +105,12 @@ const INITIAL_PRODUCTS = [
   },
 ]
 
-const PRODUCT_CATEGORIES = [
-  'Hardware',
-  'Supplies',
-  'Beverages',
-  'Snacks',
-  'Grocery',
-  'Household',
-]
-
 const UNITS = ['pcs', 'pack', 'box', 'bottle', 'bag', 'kg', 'liter']
 
 const EMPTY_FORM = {
   sku: '',
   name: '',
-  category: PRODUCT_CATEGORIES[0],
+  category: '',
   brand: '',
   price: '',
   stock: '',
@@ -229,8 +221,11 @@ function DeleteIcon() {
   )
 }
 
-export default function ProductPage() {
+export default function ProductPage({ loginData }) {
   const [products, setProducts] = useState(INITIAL_PRODUCTS)
+  const [apiCategories, setApiCategories] = useState([])
+  const [isLoadingCategories, setIsLoadingCategories] = useState(true)
+  const [categoryError, setCategoryError] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [showForm, setShowForm] = useState(false)
@@ -239,6 +234,49 @@ export default function ProductPage() {
   const [pendingDelete, setPendingDelete] = useState(null)
 
   const isEditing = editingProductId !== null
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    const loadCategories = async () => {
+      setIsLoadingCategories(true)
+      setCategoryError('')
+
+      try {
+        const { data, ok, error } = await apiGetRecord(
+          { TypeID: '2', spName: 'uspGetCategories' },
+          loginData,
+          { signal: controller.signal },
+        )
+
+        if (!ok) {
+          throw new Error(error || 'Unable to load categories.')
+        }
+
+        const records = Array.isArray(data?.[0]) ? data[0] : []
+        if (!controller.signal.aborted) {
+          setApiCategories(
+            records.map((category) => ({
+              id: category.CategoryId,
+              name: category.CategoryName,
+              status: category.Status,
+            })),
+          )
+        }
+      } catch (error) {
+        if (!isAbortError(error) && !controller.signal.aborted) {
+          setCategoryError(error.message || 'Unable to load categories.')
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoadingCategories(false)
+        }
+      }
+    }
+
+    loadCategories()
+    return () => controller.abort()
+  }, [loginData])
 
   useEffect(() => {
     if (!pendingDelete) return
@@ -251,12 +289,14 @@ export default function ProductPage() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [pendingDelete])
 
+  const categoryNames = useMemo(
+    () => apiCategories.map((c) => c.name),
+    [apiCategories],
+  )
+
   const categories = useMemo(
-    () => [
-      'All',
-      ...new Set([...PRODUCT_CATEGORIES, ...products.map((p) => p.category)]),
-    ],
-    [products],
+    () => ['All', ...categoryNames],
+    [categoryNames],
   )
 
   const filteredProducts = useMemo(() => {
@@ -280,7 +320,10 @@ export default function ProductPage() {
 
   const handleOpenAddForm = () => {
     setEditingProductId(null)
-    setFormData(EMPTY_FORM)
+    setFormData({
+      ...EMPTY_FORM,
+      category: categoryNames[0] ?? '',
+    })
     setShowForm(true)
   }
 
@@ -311,7 +354,7 @@ export default function ProductPage() {
     const payload = {
       sku: formData.sku.trim(),
       name: formData.name.trim(),
-      category: formData.category,
+      category: formData.category || categoryNames[0] || '—',
       brand: formData.brand.trim() || '—',
       price: Number.parseFloat(formData.price) || 0,
       stock: Number.parseInt(formData.stock, 10) || 0,
@@ -405,10 +448,22 @@ export default function ProductPage() {
                   name="category"
                   value={formData.category}
                   onChange={handleFieldChange}
+                  disabled={isLoadingCategories}
                 >
-                  {PRODUCT_CATEGORIES.map((category) => (
-                    <option key={category} value={category}>
-                      {category}
+                  {isLoadingCategories && (
+                    <option value="">Loading categories…</option>
+                  )}
+                  {!isLoadingCategories && apiCategories.length === 0 && (
+                    <option value="">
+                      {categoryError || 'No categories available'}
+                    </option>
+                  )}
+                  {formData.category && !categoryNames.includes(formData.category) && (
+                    <option value={formData.category}>{formData.category}</option>
+                  )}
+                  {apiCategories.map((category) => (
+                    <option key={category.id} value={category.name}>
+                      {category.name}
                     </option>
                   ))}
                 </select>
@@ -540,10 +595,16 @@ export default function ProductPage() {
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
             aria-label="Filter by category"
+            disabled={isLoadingCategories}
+            title={categoryError || undefined}
           >
             {categories.map((category) => (
               <option key={category} value={category}>
-                {category === 'All' ? 'All Categories' : category}
+                {category === 'All'
+                  ? isLoadingCategories
+                    ? 'Loading categories…'
+                    : 'All Categories'
+                  : category}
               </option>
             ))}
           </select>

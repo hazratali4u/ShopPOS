@@ -40,7 +40,7 @@ function renderActivePage(activeId, onNavigate, loginData) {
     case 'invoices-returns':
       return <ReturnsRefundsPage />
     case 'products-list':
-      return <ProductPage />
+      return <ProductPage loginData={loginData} />
     case 'products-categories':
       return <CategoriesBrandsPage loginData={loginData} />
     case 'products-barcodes':

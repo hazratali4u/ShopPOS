@@ -1,6 +1,63 @@
 import { useEffect, useState } from 'react'
 import { DataTable, PageHeader, StatusBadge, statusTone } from '../components/PageWidgets.js'
-import { API_BASE_URL, getApiSession, getAuthorizationHeader } from '../api/apiConfig.js'
+import { apiGetRecord, apiInsertUpdate, isAbortError } from '../api/apiFetch.js'
+
+function EditIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 20h9" />
+      <path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z" />
+    </svg>
+  )
+}
+
+function ActivateIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  )
+}
+
+function DeactivateIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="m4.93 4.93 14.14 14.14" />
+    </svg>
+  )
+}
 
 export default function CategoriesBrandsPage({ loginData }) {
   const [tab, setTab] = useState('categories')
@@ -14,116 +71,72 @@ export default function CategoriesBrandsPage({ loginData }) {
   const [brandError, setBrandError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [editingRow, setEditingRow] = useState(null)
+  const [togglingKey, setTogglingKey] = useState(null)
+  const [reloadVersion, setReloadVersion] = useState(0)
+
+  const isRowActive = (status) => String(status ?? '').trim().toLowerCase() === 'active'
 
   useEffect(() => {
     const controller = new AbortController()
-    const apiSession = getApiSession() || loginData
-    const userId = apiSession?.userID
-    const token = apiSession?.token
-    const connectionString = apiSession?.connectionString
 
-    const loadCategories = async () => {
-      setIsLoadingCategories(true)
-      setCategoryError('')
-
-      if (!userId || !token || !connectionString) {
-        setCategoryError(
-          !connectionString
-            ? 'ConnectionString was not returned by the login service.'
-            : 'Please sign in before loading categories.',
-        )
-        setIsLoadingCategories(false)
-        return
-      }
+    const loadRecords = async ({ spName, mapRow, setItems, setLoading, setError, label }) => {
+      setLoading(true)
+      setError('')
 
       try {
-        const params = new URLSearchParams({
-          TypeID: '1',
-          UserID: String(userId ?? ''),
-          spName: 'uspGetCategories',
-        })
-        const response = await fetch(`${API_BASE_URL}/GetRecord?${params}`, {
-          headers: {
-            ConnectionString: connectionString,
-            Authorization: getAuthorizationHeader(token),
-          },
-          signal: controller.signal,
-        })
+        const { data, ok, error } = await apiGetRecord(
+          { TypeID: '1', spName },
+          loginData,
+          { signal: controller.signal },
+        )
 
-        const responseText = await response.text()
-        let data = null
-        try {
-          data = responseText ? JSON.parse(responseText) : null
-        } catch {
-          data = null
-        }
-
-        if (!response.ok) {
-          const apiMessage =
-            typeof data === 'string'
-              ? data
-              : data?.message || data?.Message || data?.error || data?.Error
-          throw new Error(
-            apiMessage || `Unable to load categories (${response.status}).`,
-          )
+        if (!ok) {
+          throw new Error(error || `Unable to load ${label}.`)
         }
 
         const records = Array.isArray(data?.[0]) ? data[0] : []
-        setCategories(
-          records.map((category) => ({
-            id: category.CategoryId,
-            name: category.CategoryName,
-            status: category.Status,
-          })),
-        )
+        if (!controller.signal.aborted) {
+          setItems(records.map(mapRow))
+        }
       } catch (error) {
-        if (error.name !== 'AbortError') {
-          setCategoryError(error.message || 'Unable to load categories.')
+        if (!isAbortError(error) && !controller.signal.aborted) {
+          setError(error.message || `Unable to load ${label}.`)
         }
       } finally {
-        if (!controller.signal.aborted) setIsLoadingCategories(false)
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
       }
     }
 
-    loadCategories()
+    loadRecords({
+      spName: 'uspGetCategories',
+      mapRow: (category) => ({
+        id: category.CategoryId,
+        name: category.CategoryName,
+        status: category.Status,
+      }),
+      setItems: setCategories,
+      setLoading: setIsLoadingCategories,
+      setError: setCategoryError,
+      label: 'categories',
+    })
+
+    loadRecords({
+      spName: 'uspGetBrands',
+      mapRow: (brand) => ({
+        id: brand.BrandId,
+        name: brand.BrandName,
+        status: brand.Status,
+      }),
+      setItems: setBrands,
+      setLoading: setIsLoadingBrands,
+      setError: setBrandError,
+      label: 'brands',
+    })
+
     return () => controller.abort()
-  }, [loginData])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const session = getApiSession() || loginData
-    const userId = session?.userID
-    const token = session?.token
-    const connectionString = session?.connectionString
-
-    const loadBrands = async () => {
-      setIsLoadingBrands(true)
-      setBrandError('')
-      if (!userId || !token || !connectionString) {
-        setBrandError(!connectionString ? 'ConnectionString was not returned by the login service.' : 'Please sign in before loading brands.')
-        setIsLoadingBrands(false)
-        return
-      }
-      try {
-        const params = new URLSearchParams({ TypeID: '1', UserID: String(userId), spName: 'uspGetBrands' })
-        const response = await fetch(`${API_BASE_URL}/GetRecord?${params}`, {
-          headers: { ConnectionString: connectionString, Authorization: getAuthorizationHeader(token) },
-          signal: controller.signal,
-        })
-        const data = await response.json().catch(() => null)
-        if (!response.ok) throw new Error(data?.message || data?.Message || data?.error || `Unable to load brands (${response.status}).`)
-        const records = Array.isArray(data?.[0]) ? data[0] : []
-        setBrands(records.map((brand) => ({ id: brand.BrandId, name: brand.BrandName, status: brand.Status })))
-      } catch (error) {
-        if (error.name !== 'AbortError') setBrandError(error.message || 'Unable to load brands.')
-      } finally {
-        if (!controller.signal.aborted) setIsLoadingBrands(false)
-      }
-    }
-
-    loadBrands()
-    return () => controller.abort()
-  }, [loginData])
+  }, [loginData, reloadVersion])
 
   const handleAdd = async (e) => {
     e.preventDefault()
@@ -131,55 +144,40 @@ export default function CategoriesBrandsPage({ loginData }) {
     const name = (isCategory ? categoryName : brandName).trim()
     if (!name || isSaving) return
 
-    const session = getApiSession() || loginData
-    const userId = session?.userID
-    const token = session?.token
-    const connectionString = session?.connectionString
-    if (!userId || !token || !connectionString) {
-      const message = !connectionString ? 'ConnectionString was not returned by the login service.' : 'Please sign in before adding records.'
-      if (isCategory) setCategoryError(message)
-      else setBrandError(message)
-      return
-    }
-
+    const setError = isCategory ? setCategoryError : setBrandError
+    setError('')
     setIsSaving(true)
+
     try {
-      const response = await fetch(`${API_BASE_URL}/InsertUpdateRecord`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ConnectionString: connectionString,
-          Authorization: getAuthorizationHeader(token),
-        },
-        body: JSON.stringify({
-          UserID: Number(userId),
+      const { ok, error } = await apiInsertUpdate(
+        {
           TypeID: editingRow ? 2 : 1,
           spName: isCategory ? 'dbo.uspInsertUpdateCategory' : 'dbo.uspInsertUpdateBrand',
           JsonString: JSON.stringify({
             [isCategory ? 'CategoryId' : 'BrandId']: editingRow?.id ?? 0,
             [isCategory ? 'CategoryName' : 'BrandName']: name,
           }),
-        }),
-      })
-      const data = await response.json().catch(() => null)
-      if (!response.ok) {
-        throw new Error(data?.message || data?.Message || data?.error || `Unable to add ${isCategory ? 'category' : 'brand'} (${response.status}).`)
+        },
+        loginData,
+      )
+
+      if (!ok) {
+        throw new Error(error || `Unable to ${editingRow ? 'update' : 'add'} ${isCategory ? 'category' : 'brand'}.`)
       }
 
       const savedRow = { id: editingRow?.id ?? Date.now(), name, status: editingRow?.status || 'Active' }
       if (editingRow) {
-        const update = (items) => items.map((item) => item.id === editingRow.id ? savedRow : item)
+        const update = (items) => items.map((item) => (item.id === editingRow.id ? savedRow : item))
         if (isCategory) setCategories(update)
         else setBrands(update)
       } else if (isCategory) setCategories((previous) => [savedRow, ...previous])
       else setBrands((previous) => [savedRow, ...previous])
+
       if (isCategory) setCategoryName('')
       else setBrandName('')
       setEditingRow(null)
     } catch (error) {
-      const message = error.message || `Unable to add ${isCategory ? 'category' : 'brand'}.`
-      if (isCategory) setCategoryError(message)
-      else setBrandError(message)
+      setError(error.message || `Unable to ${editingRow ? 'update' : 'add'} ${isCategory ? 'category' : 'brand'}.`)
     } finally {
       setIsSaving(false)
     }
@@ -192,52 +190,69 @@ export default function CategoriesBrandsPage({ loginData }) {
     else setBrandName(row.name)
   }
 
-  const handleDelete = async (row) => {
-    if (!window.confirm('Are you sure you want to delete?')) return
+  const handleToggleStatus = async (row, type) => {
+    const isCategory = type === 'categories'
+    const currentlyActive = isRowActive(row.status)
+    const actionLabel = currentlyActive ? 'deactivate' : 'activate'
 
-    const session = getApiSession() || loginData
-    const userId = session?.userID
-    const token = session?.token
-    const connectionString = session?.connectionString
-    const isCategory = tab === 'categories'
+    if (!window.confirm(`Are you sure you want to ${actionLabel} "${row.name}"?`)) return
 
-    if (!userId || !token || !connectionString) {
-      const message = !connectionString ? 'ConnectionString was not returned by the login service.' : 'Please sign in before deleting records.'
-      if (isCategory) setCategoryError(message)
-      else setBrandError(message)
-      return
-    }
+    const rowKey = `${type}-${row.id}`
+    const setError = isCategory ? setCategoryError : setBrandError
+    setError('')
+    setTogglingKey(rowKey)
 
     try {
-      const response = await fetch(`${API_BASE_URL}/InsertUpdateRecord`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ConnectionString: connectionString,
-          Authorization: getAuthorizationHeader(token),
-        },
-        body: JSON.stringify({
-          UserID: Number(userId),
-          TypeID: 3,
+      const { ok, error } = await apiInsertUpdate(
+        {
+          TypeID: currentlyActive ? 3 : 4,
           spName: isCategory ? 'dbo.uspInsertUpdateCategory' : 'dbo.uspInsertUpdateBrand',
           JsonString: JSON.stringify({
             [isCategory ? 'CategoryId' : 'BrandId']: row.id,
             [isCategory ? 'CategoryName' : 'BrandName']: row.name,
           }),
-        }),
-      })
-      const data = await response.json().catch(() => null)
-      if (!response.ok) {
-        throw new Error(data?.message || data?.Message || data?.error || `Unable to delete ${isCategory ? 'category' : 'brand'} (${response.status}).`)
+        },
+        loginData,
+      )
+
+      if (!ok) {
+        throw new Error(error || `Unable to ${actionLabel} ${isCategory ? 'category' : 'brand'}.`)
       }
 
-      if (isCategory) setCategories((items) => items.filter((item) => item.id !== row.id))
-      else setBrands((items) => items.filter((item) => item.id !== row.id))
+      setReloadVersion((version) => version + 1)
     } catch (error) {
-      const message = error.message || `Unable to delete ${isCategory ? 'category' : 'brand'}.`
-      if (isCategory) setCategoryError(message)
-      else setBrandError(message)
+      setError(error.message || `Unable to ${actionLabel} ${isCategory ? 'category' : 'brand'}.`)
+    } finally {
+      setTogglingKey(null)
     }
+  }
+
+  const renderActionButtons = (row, type) => {
+    const active = isRowActive(row.status)
+    const isToggling = togglingKey === `${type}-${row.id}`
+
+    return (
+      <div className="ui-table-actions">
+        <button
+          type="button"
+          className="ui-btn ui-btn--secondary ui-btn--sm"
+          onClick={() => handleEdit(row, type)}
+          disabled={isToggling}
+        >
+          <EditIcon />
+          <span>Edit</span>
+        </button>
+        <button
+          type="button"
+          className={`ui-btn ui-btn--sm ${active ? 'ui-btn--warning' : 'ui-btn--success'}`}
+          onClick={() => handleToggleStatus(row, type)}
+          disabled={isToggling}
+        >
+          {active ? <DeactivateIcon /> : <ActivateIcon />}
+          <span>{isToggling ? 'Updating…' : active ? 'Deactivate' : 'Activate'}</span>
+        </button>
+      </div>
+    )
   }
 
   return (
@@ -261,7 +276,7 @@ export default function CategoriesBrandsPage({ loginData }) {
             ) : (
               <input className="ui-input" style={{ flex: 1, minWidth: 180 }} required placeholder="Brand name" value={brandName} onChange={(e) => setBrandName(e.target.value)} />
             )}
-            <button type="submit" className="ui-btn ui-btn--primary">
+            <button type="submit" className="ui-btn ui-btn--primary" disabled={isSaving}>
               {isSaving ? 'Saving…' : `${editingRow ? 'Update' : 'Add'} ${tab === 'categories' ? 'Category' : 'Brand'}`}
             </button>
           </div>
@@ -273,7 +288,7 @@ export default function CategoriesBrandsPage({ loginData }) {
           columns={[
             { key: 'name', label: 'Category', render: (r) => <span className="ui-strong">{r.name}</span> },
             { key: 'status', label: 'Status', render: (r) => <StatusBadge label={r.status} tone={statusTone(r.status)} /> },
-            { key: 'actions', label: 'Actions', render: (r) => <div className="ui-table-actions"><button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => handleEdit(r, 'categories')}>Edit</button><button type="button" className="ui-btn ui-btn--danger ui-btn--sm" onClick={() => handleDelete(r)}>Delete</button></div> },
+            { key: 'actions', label: 'Actions', render: (r) => renderActionButtons(r, 'categories') },
           ]}
           rows={categories}
           emptyText={isLoadingCategories ? 'Loading categories…' : categoryError || 'No categories found.'}
@@ -283,7 +298,7 @@ export default function CategoriesBrandsPage({ loginData }) {
           columns={[
             { key: 'name', label: 'Brand', render: (r) => <span className="ui-strong">{r.name}</span> },
             { key: 'status', label: 'Status', render: (r) => <StatusBadge label={r.status} tone={statusTone(r.status)} /> },
-            { key: 'actions', label: 'Actions', render: (r) => <div className="ui-table-actions"><button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => handleEdit(r, 'brands')}>Edit</button><button type="button" className="ui-btn ui-btn--danger ui-btn--sm" onClick={() => handleDelete(r)}>Delete</button></div> },
+            { key: 'actions', label: 'Actions', render: (r) => renderActionButtons(r, 'brands') },
           ]}
           rows={brands}
           emptyText={isLoadingBrands ? 'Loading brands…' : brandError || 'No brands found.'}
