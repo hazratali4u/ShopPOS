@@ -198,6 +198,140 @@
   background: #fef3c7;
 }
 
+/* Row Icon Action Buttons (matching ProductPage grid) */
+.ui-action-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.ui-icon-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.12s ease;
+}
+
+.ui-icon-btn:hover {
+  transform: translateY(-1px);
+}
+
+.ui-icon-btn:active {
+  transform: translateY(0);
+}
+
+.ui-icon-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.ui-icon-btn--edit:hover {
+  color: #0f766e;
+  background: #f0fdfa;
+  border-color: #99f6e4;
+}
+
+.ui-icon-btn--edit:focus-visible {
+  outline: none;
+  color: #0f766e;
+  border-color: #0d9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.2);
+}
+
+.ui-icon-btn--delete:hover {
+  color: #dc2626;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.ui-icon-btn--delete:focus-visible {
+  outline: none;
+  color: #dc2626;
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18);
+}
+
+/* Confirmation Modal (matching ProductPage) */
+.ui-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  z-index: 60;
+}
+
+.ui-confirm-dialog {
+  width: 100%;
+  max-width: 400px;
+  padding: 26px 24px 22px;
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 24px 50px -20px rgba(15, 23, 42, 0.3);
+  text-align: center;
+}
+
+.ui-confirm-icon {
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 14px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #dc2626;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+}
+
+.ui-confirm-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.ui-confirm-dialog p {
+  margin: 0 0 22px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #64748b;
+}
+
+.ui-confirm-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ui-btn--danger-solid {
+  border: none;
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.ui-btn--danger-solid:hover {
+  background: #b91c1c;
+}
+
 .ui-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;

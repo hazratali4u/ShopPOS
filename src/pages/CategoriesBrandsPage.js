@@ -232,15 +232,16 @@ export default function CategoriesBrandsPage({ loginData }) {
     const isToggling = togglingKey === `${type}-${row.id}`
 
     return (
-      <div className="ui-table-actions">
+      <div className="ui-action-group">
         <button
           type="button"
-          className="ui-btn ui-btn--secondary ui-btn--sm"
+          className="ui-icon-btn ui-icon-btn--edit"
           onClick={() => handleEdit(row, type)}
           disabled={isToggling}
+          aria-label={`Edit ${row.name}`}
+          title={`Edit ${type === 'categories' ? 'category' : 'brand'}`}
         >
           <EditIcon />
-          <span>Edit</span>
         </button>
         <button
           type="button"
@@ -288,7 +289,7 @@ export default function CategoriesBrandsPage({ loginData }) {
           columns={[
             { key: 'name', label: 'Category', render: (r) => <span className="ui-strong">{r.name}</span> },
             { key: 'status', label: 'Status', render: (r) => <StatusBadge label={r.status} tone={statusTone(r.status)} /> },
-            { key: 'actions', label: 'Actions', render: (r) => renderActionButtons(r, 'categories') },
+            { key: 'actions', label: 'Actions', align: 'right', nowrap: true, render: (r) => renderActionButtons(r, 'categories') },
           ]}
           rows={categories}
           emptyText={isLoadingCategories ? 'Loading categories…' : categoryError || 'No categories found.'}
@@ -298,7 +299,7 @@ export default function CategoriesBrandsPage({ loginData }) {
           columns={[
             { key: 'name', label: 'Brand', render: (r) => <span className="ui-strong">{r.name}</span> },
             { key: 'status', label: 'Status', render: (r) => <StatusBadge label={r.status} tone={statusTone(r.status)} /> },
-            { key: 'actions', label: 'Actions', render: (r) => renderActionButtons(r, 'brands') },
+            { key: 'actions', label: 'Actions', align: 'right', nowrap: true, render: (r) => renderActionButtons(r, 'brands') },
           ]}
           rows={brands}
           emptyText={isLoadingBrands ? 'Loading brands…' : brandError || 'No brands found.'}

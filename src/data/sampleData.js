@@ -44,24 +44,6 @@ export const QUOTATIONS = [
   { id: 'QT-206', date: '2026-12-10', validUntil: '2026-12-17', customer: 'Metro Office Supply', items: 3, total: 18500, status: 'Expired' },
 ]
 
-export const CATEGORIES_DATA = [
-  { id: 1, name: 'Hardware', products: 6, description: 'Scanners, terminals & counter devices', status: 'Active' },
-  { id: 2, name: 'Supplies', products: 8, description: 'Receipt rolls, bags & packaging', status: 'Active' },
-  { id: 3, name: 'Beverages', products: 14, description: 'Tea, coffee, juices & bottled drinks', status: 'Active' },
-  { id: 4, name: 'Snacks', products: 19, description: 'Nuts, chocolates & biscuits', status: 'Active' },
-  { id: 5, name: 'Grocery', products: 27, description: 'Rice, oil, flour & pantry staples', status: 'Active' },
-  { id: 6, name: 'Household', products: 11, description: 'Cleaning & paper goods', status: 'Active' },
-]
-
-export const BRANDS_DATA = [
-  { id: 1, name: 'Zebra', country: 'USA', products: 4, status: 'Active' },
-  { id: 2, name: 'Epson', country: 'Japan', products: 5, status: 'Active' },
-  { id: 3, name: 'Twinings', country: 'UK', products: 6, status: 'Active' },
-  { id: 4, name: 'Lindt', country: 'Switzerland', products: 7, status: 'Active' },
-  { id: 5, name: 'Bertolli', country: 'Italy', products: 4, status: 'Active' },
-  { id: 6, name: 'Tilda', country: 'UK', products: 3, status: 'Active' },
-]
-
 export const LOW_STOCK_ITEMS = [
   { id: 1, sku: 'GRC-4002', name: 'Basmati Rice (5kg)', category: 'Grocery', stock: 0, reorderLevel: 10, suggestedQty: 20, unit: 'bag' },
   { id: 2, sku: 'SNK-3002', name: 'Dark Chocolate Bar (70%)', category: 'Snacks', stock: 5, reorderLevel: 15, suggestedQty: 30, unit: 'pcs' },
