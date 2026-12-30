@@ -1,4 +1,4 @@
-export const API_BASE_URL = 'https://apipos.azkopos.com/AzkoAPI'
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'https://apipos.azkopos.com/AzkoAPI'
 
 const API_SESSION_KEY = 'shoppos.apiSession'
 
