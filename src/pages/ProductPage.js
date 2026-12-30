@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { apiGetRecord, isAbortError } from '../api/apiFetch.js'
+import { apiGetRecord, apiInsertUpdate, isAbortError } from '../api/apiFetch.js'
+import SearchableSelect from '../components/SearchableSelect.js'
 import './ProductPage.css'
 
 const INITIAL_PRODUCTS = [
@@ -105,7 +106,15 @@ const INITIAL_PRODUCTS = [
   },
 ]
 
-const UNITS = ['pcs', 'pack', 'box', 'bottle', 'bag', 'kg', 'liter']
+const UNITS = [
+  { id: 1, name: 'pcs' },
+  { id: 2, name: 'pack' },
+  { id: 3, name: 'box' },
+  { id: 4, name: 'bottle' },
+  { id: 5, name: 'bag' },
+  { id: 6, name: 'kg' },
+  { id: 7, name: 'liter' },
+]
 
 const EMPTY_FORM = {
   sku: '',
@@ -115,13 +124,6 @@ const EMPTY_FORM = {
   price: '',
   stock: '',
   unit: 'pcs',
-  description: '',
-}
-
-function getStockStatus(stock) {
-  if (stock === 0) return { label: 'Out of Stock', className: 'status-out' }
-  if (stock <= 10) return { label: 'Low Stock', className: 'status-low' }
-  return { label: 'In Stock', className: 'status-in' }
 }
 
 function SearchIcon() {
@@ -226,11 +228,16 @@ export default function ProductPage({ loginData }) {
   const [apiCategories, setApiCategories] = useState([])
   const [isLoadingCategories, setIsLoadingCategories] = useState(true)
   const [categoryError, setCategoryError] = useState('')
+  const [apiBrands, setApiBrands] = useState([])
+  const [isLoadingBrands, setIsLoadingBrands] = useState(true)
+  const [brandError, setBrandError] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [showForm, setShowForm] = useState(false)
   const [editingProductId, setEditingProductId] = useState(null)
   const [formData, setFormData] = useState(EMPTY_FORM)
+  const [isSaving, setIsSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [pendingDelete, setPendingDelete] = useState(null)
 
   const isEditing = editingProductId !== null
@@ -238,43 +245,62 @@ export default function ProductPage({ loginData }) {
   useEffect(() => {
     const controller = new AbortController()
 
-    const loadCategories = async () => {
-      setIsLoadingCategories(true)
-      setCategoryError('')
+    const loadDropdown = async ({ spName, mapRow, setItems, setLoading, setError, label }) => {
+      setLoading(true)
+      setError('')
 
       try {
         const { data, ok, error } = await apiGetRecord(
-          { TypeID: '2', spName: 'uspGetCategories' },
+          { TypeID: '2', spName },
           loginData,
           { signal: controller.signal },
         )
 
         if (!ok) {
-          throw new Error(error || 'Unable to load categories.')
+          throw new Error(error || `Unable to load ${label}.`)
         }
 
         const records = Array.isArray(data?.[0]) ? data[0] : []
         if (!controller.signal.aborted) {
-          setApiCategories(
-            records.map((category) => ({
-              id: category.CategoryId,
-              name: category.CategoryName,
-              status: category.Status,
-            })),
-          )
+          setItems(records.map(mapRow))
         }
       } catch (error) {
         if (!isAbortError(error) && !controller.signal.aborted) {
-          setCategoryError(error.message || 'Unable to load categories.')
+          setError(error.message || `Unable to load ${label}.`)
         }
       } finally {
         if (!controller.signal.aborted) {
-          setIsLoadingCategories(false)
+          setLoading(false)
         }
       }
     }
 
-    loadCategories()
+    loadDropdown({
+      spName: 'uspGetCategories',
+      mapRow: (category) => ({
+        id: category.CategoryId,
+        name: category.CategoryName,
+        status: category.Status,
+      }),
+      setItems: setApiCategories,
+      setLoading: setIsLoadingCategories,
+      setError: setCategoryError,
+      label: 'categories',
+    })
+
+    loadDropdown({
+      spName: 'uspGetBrands',
+      mapRow: (brand) => ({
+        id: brand.BrandId,
+        name: brand.BrandName,
+        status: brand.Status,
+      }),
+      setItems: setApiBrands,
+      setLoading: setIsLoadingBrands,
+      setError: setBrandError,
+      label: 'brands',
+    })
+
     return () => controller.abort()
   }, [loginData])
 
@@ -294,10 +320,34 @@ export default function ProductPage({ loginData }) {
     [apiCategories],
   )
 
-  const categories = useMemo(
-    () => ['All', ...categoryNames],
-    [categoryNames],
+  const brandNames = useMemo(
+    () => apiBrands.map((b) => b.name),
+    [apiBrands],
   )
+
+  const filterCategoryOptions = useMemo(
+    () => [
+      { value: 'All', label: isLoadingCategories ? 'Loading categories…' : 'All Categories' },
+      ...categoryNames.map((name) => ({ value: name, label: name })),
+    ],
+    [categoryNames, isLoadingCategories],
+  )
+
+  const formCategoryOptions = useMemo(() => {
+    const opts = categoryNames.map((name) => ({ value: name, label: name }))
+    if (formData.category && !categoryNames.includes(formData.category)) {
+      opts.unshift({ value: formData.category, label: formData.category })
+    }
+    return opts
+  }, [categoryNames, formData.category])
+
+  const formBrandOptions = useMemo(() => {
+    const opts = brandNames.map((name) => ({ value: name, label: name }))
+    if (formData.brand && !brandNames.includes(formData.brand)) {
+      opts.unshift({ value: formData.brand, label: formData.brand })
+    }
+    return opts
+  }, [brandNames, formData.brand])
 
   const filteredProducts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
@@ -320,15 +370,18 @@ export default function ProductPage({ loginData }) {
 
   const handleOpenAddForm = () => {
     setEditingProductId(null)
+    setSaveError('')
     setFormData({
       ...EMPTY_FORM,
       category: categoryNames[0] ?? '',
+      brand: brandNames[0] ?? '',
     })
     setShowForm(true)
   }
 
   const handleOpenEditForm = (product) => {
     setEditingProductId(product.id)
+    setSaveError('')
     setFormData({
       sku: product.sku,
       name: product.name,
@@ -337,46 +390,85 @@ export default function ProductPage({ loginData }) {
       price: String(product.price),
       stock: String(product.stock),
       unit: product.unit,
-      description: product.description ?? '',
     })
     setShowForm(true)
   }
 
   const handleCancelForm = () => {
     setEditingProductId(null)
+    setSaveError('')
     setFormData(EMPTY_FORM)
     setShowForm(false)
   }
 
-  const handleSaveProduct = (event) => {
+  const handleSaveProduct = async (event) => {
     event.preventDefault()
+    if (isSaving) return
 
     const payload = {
       sku: formData.sku.trim(),
       name: formData.name.trim(),
-      category: formData.category || categoryNames[0] || '—',
+      category: formData.category || categoryNames[0] || '',
       brand: formData.brand.trim() || '—',
       price: Number.parseFloat(formData.price) || 0,
       stock: Number.parseInt(formData.stock, 10) || 0,
       unit: formData.unit,
-      description: formData.description.trim(),
     }
 
-    if (isEditing) {
-      setProducts((prev) =>
-        prev.map((product) =>
-          product.id === editingProductId
-            ? { ...product, ...payload }
-            : product,
-        ),
+    const unitId =
+      UNITS.find((u) => u.name.toLowerCase() === String(payload.unit).toLowerCase())?.id ?? 1
+
+    setSaveError('')
+    setIsSaving(true)
+
+    try {
+      const { data, ok, error } = await apiInsertUpdate(
+        {
+          TypeID: isEditing ? 2 : 1,
+          spName: 'dbo.uspInsertUpdateItem',
+          JsonString: JSON.stringify({
+            ItemId: isEditing ? editingProductId : 0,
+            SKU: payload.sku,
+            ItemName: payload.name,
+            Category: payload.category,
+            SalePrice: payload.price,
+            StockQuantity: payload.stock,
+            Unit: unitId,
+          }),
+        },
+        loginData,
       )
-    } else {
-      setProducts((prev) => [{ id: Date.now(), ...payload }, ...prev])
-    }
 
-    setEditingProductId(null)
-    setFormData(EMPTY_FORM)
-    setShowForm(false)
+      if (!ok) {
+        throw new Error(error || `Unable to ${isEditing ? 'update' : 'save'} product.`)
+      }
+
+      const returnedId =
+        data?.[0]?.[0]?.ItemId ?? data?.ItemId ?? data?.itemId ?? editingProductId ?? Date.now()
+
+      if (isEditing) {
+        setProducts((prev) =>
+          prev.map((product) =>
+            product.id === editingProductId
+              ? { ...product, ...payload, category: payload.category || '—' }
+              : product,
+          ),
+        )
+      } else {
+        setProducts((prev) => [
+          { id: returnedId, ...payload, category: payload.category || '—' },
+          ...prev,
+        ])
+      }
+
+      setEditingProductId(null)
+      setFormData(EMPTY_FORM)
+      setShowForm(false)
+    } catch (error) {
+      setSaveError(error.message || `Unable to ${isEditing ? 'update' : 'save'} product.`)
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   const handleConfirmDelete = () => {
@@ -443,41 +535,43 @@ export default function ProductPage({ loginData }) {
 
               <div className="form-field">
                 <label htmlFor="product-category">Category</label>
-                <select
+                <SearchableSelect
                   id="product-category"
-                  name="category"
+                  options={formCategoryOptions}
                   value={formData.category}
-                  onChange={handleFieldChange}
+                  onChange={(value) =>
+                    setFormData((prev) => ({ ...prev, category: value }))
+                  }
+                  placeholder={
+                    isLoadingCategories
+                      ? 'Loading categories…'
+                      : categoryError || 'Select category…'
+                  }
+                  searchPlaceholder="Search categories…"
+                  emptyText={categoryError || 'No categories found.'}
                   disabled={isLoadingCategories}
-                >
-                  {isLoadingCategories && (
-                    <option value="">Loading categories…</option>
-                  )}
-                  {!isLoadingCategories && apiCategories.length === 0 && (
-                    <option value="">
-                      {categoryError || 'No categories available'}
-                    </option>
-                  )}
-                  {formData.category && !categoryNames.includes(formData.category) && (
-                    <option value={formData.category}>{formData.category}</option>
-                  )}
-                  {apiCategories.map((category) => (
-                    <option key={category.id} value={category.name}>
-                      {category.name}
-                    </option>
-                  ))}
-                </select>
+                  ariaLabel="Category"
+                />
               </div>
 
               <div className="form-field">
                 <label htmlFor="product-brand">Brand</label>
-                <input
+                <SearchableSelect
                   id="product-brand"
-                  name="brand"
-                  type="text"
-                  placeholder="e.g. Zebra"
+                  options={formBrandOptions}
                   value={formData.brand}
-                  onChange={handleFieldChange}
+                  onChange={(value) =>
+                    setFormData((prev) => ({ ...prev, brand: value }))
+                  }
+                  placeholder={
+                    isLoadingBrands
+                      ? 'Loading brands…'
+                      : brandError || 'Select brand…'
+                  }
+                  searchPlaceholder="Search brands…"
+                  emptyText={brandError || 'No brands found.'}
+                  disabled={isLoadingBrands}
+                  ariaLabel="Brand"
                 />
               </div>
 
@@ -525,36 +619,35 @@ export default function ProductPage({ loginData }) {
                   onChange={handleFieldChange}
                 >
                   {UNITS.map((unit) => (
-                    <option key={unit} value={unit}>
-                      {unit}
+                    <option key={unit.id} value={unit.name}>
+                      {unit.name}
                     </option>
                   ))}
                 </select>
               </div>
-
-              <div className="form-field form-field--full">
-                <label htmlFor="product-description">Description</label>
-                <textarea
-                  id="product-description"
-                  name="description"
-                  rows={3}
-                  placeholder="Optional notes, variant details, or supplier info..."
-                  value={formData.description}
-                  onChange={handleFieldChange}
-                />
-              </div>
             </div>
+
+            {saveError && (
+              <p className="product-form-error" role="alert">
+                {saveError}
+              </p>
+            )}
 
             <div className="form-actions">
               <button
                 type="button"
                 className="btn-secondary"
                 onClick={handleCancelForm}
+                disabled={isSaving}
               >
                 Cancel
               </button>
-              <button type="submit" className="btn-primary">
-                {isEditing ? 'Update Product' : 'Save Product'}
+              <button type="submit" className="btn-primary" disabled={isSaving}>
+                {isSaving
+                  ? 'Saving…'
+                  : isEditing
+                    ? 'Update Product'
+                    : 'Save Product'}
               </button>
             </div>
           </form>
@@ -590,24 +683,20 @@ export default function ProductPage({ loginData }) {
             />
           </div>
 
-          <select
-            className="product-filter"
+          <SearchableSelect
+            compact
+            options={filterCategoryOptions}
             value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            aria-label="Filter by category"
+            onChange={setSelectedCategory}
+            placeholder={
+              isLoadingCategories ? 'Loading categories…' : 'All Categories'
+            }
+            searchPlaceholder="Search categories…"
+            emptyText={categoryError || 'No categories found.'}
             disabled={isLoadingCategories}
             title={categoryError || undefined}
-          >
-            {categories.map((category) => (
-              <option key={category} value={category}>
-                {category === 'All'
-                  ? isLoadingCategories
-                    ? 'Loading categories…'
-                    : 'All Categories'
-                  : category}
-              </option>
-            ))}
-          </select>
+            ariaLabel="Filter by category"
+          />
 
           <button
             type="button"
@@ -630,69 +719,54 @@ export default function ProductPage({ loginData }) {
                 <th>Product Name</th>
                 <th>Category</th>
                 <th>Brand</th>
-                <th className="align-right">Price</th>
-                <th className="align-right">Stock</th>
                 <th>Unit</th>
-                <th>Status</th>
                 <th className="align-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               {filteredProducts.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="product-empty">
+                  <td colSpan={7} className="product-empty">
                     No products match your search or filter.
                   </td>
                 </tr>
               ) : (
-                filteredProducts.map((product, index) => {
-                  const status = getStockStatus(product.stock)
-                  return (
-                    <tr key={product.id}>
-                      <td className="cell-index">{index + 1}</td>
-                      <td>
-                        <span className="cell-sku">{product.sku}</span>
-                      </td>
-                      <td className="cell-name">{product.name}</td>
-                      <td>
-                        <span className="cell-category">{product.category}</span>
-                      </td>
-                      <td className="cell-brand">{product.brand}</td>
-                      <td className="align-right cell-price">
-                        PKR {product.price.toFixed(2)}
-                      </td>
-                      <td className="align-right cell-stock">{product.stock}</td>
-                      <td className="cell-unit">{product.unit}</td>
-                      <td>
-                        <span className={`status-badge ${status.className}`}>
-                          {status.label}
-                        </span>
-                      </td>
-                      <td className="cell-actions">
-                        <div className="action-group">
-                          <button
-                            type="button"
-                            className="icon-action-btn icon-action-btn--edit"
-                            onClick={() => handleOpenEditForm(product)}
-                            aria-label={`Edit ${product.name}`}
-                            title="Edit product"
-                          >
-                            <EditIcon />
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-action-btn icon-action-btn--delete"
-                            onClick={() => setPendingDelete(product)}
-                            aria-label={`Delete ${product.name}`}
-                            title="Delete product"
-                          >
-                            <DeleteIcon />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })
+                filteredProducts.map((product, index) => (
+                  <tr key={product.id}>
+                    <td className="cell-index">{index + 1}</td>
+                    <td>
+                      <span className="cell-sku">{product.sku}</span>
+                    </td>
+                    <td className="cell-name">{product.name}</td>
+                    <td>
+                      <span className="cell-category">{product.category}</span>
+                    </td>
+                    <td className="cell-brand">{product.brand}</td>
+                    <td className="cell-unit">{product.unit}</td>
+                    <td className="cell-actions">
+                      <div className="action-group">
+                        <button
+                          type="button"
+                          className="icon-action-btn icon-action-btn--edit"
+                          onClick={() => handleOpenEditForm(product)}
+                          aria-label={`Edit ${product.name}`}
+                          title="Edit product"
+                        >
+                          <EditIcon />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-action-btn icon-action-btn--delete"
+                          onClick={() => setPendingDelete(product)}
+                          aria-label={`Delete ${product.name}`}
+                          title="Delete product"
+                        >
+                          <DeleteIcon />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
@@ -704,60 +778,39 @@ export default function ProductPage({ loginData }) {
               No products match your search or filter.
             </div>
           ) : (
-            filteredProducts.map((product) => {
-              const status = getStockStatus(product.stock)
-              return (
-                <article key={product.id} className="product-mobile-card">
-                  <div className="mobile-card-top">
-                    <h2 className="mobile-card-name">{product.name}</h2>
-                    <span className={`status-badge ${status.className}`}>
-                      {status.label}
-                    </span>
-                  </div>
+            filteredProducts.map((product) => (
+              <article key={product.id} className="product-mobile-card">
+                <div className="mobile-card-top">
+                  <h2 className="mobile-card-name">{product.name}</h2>
+                  <span className="cell-unit">{product.unit}</span>
+                </div>
 
-                  <div className="mobile-card-meta">
-                    <span className="cell-sku">{product.sku}</span>
-                    <span className="cell-category">{product.category}</span>
-                    <span className="mobile-card-brand">{product.brand}</span>
-                  </div>
+                <div className="mobile-card-meta">
+                  <span className="cell-sku">{product.sku}</span>
+                  <span className="cell-category">{product.category}</span>
+                  <span className="mobile-card-brand">{product.brand}</span>
+                </div>
 
-                  <div className="mobile-card-stats">
-                    <div className="mobile-stat">
-                      <span className="mobile-stat-label">Price</span>
-                      <span className="mobile-stat-value">
-                        PKR {product.price.toFixed(2)}
-                      </span>
-                    </div>
-                    <div className="mobile-stat">
-                      <span className="mobile-stat-label">Stock</span>
-                      <span className="mobile-stat-value">
-                        {product.stock}{' '}
-                        <span className="mobile-stat-unit">{product.unit}</span>
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="mobile-card-actions">
-                    <button
-                      type="button"
-                      className="mobile-action-btn mobile-action-btn--edit"
-                      onClick={() => handleOpenEditForm(product)}
-                    >
-                      <EditIcon />
-                      <span>Edit</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-action-btn mobile-action-btn--delete"
-                      onClick={() => setPendingDelete(product)}
-                    >
-                      <DeleteIcon />
-                      <span>Delete</span>
-                    </button>
-                  </div>
-                </article>
-              )
-            })
+                <div className="mobile-card-actions">
+                  <button
+                    type="button"
+                    className="mobile-action-btn mobile-action-btn--edit"
+                    onClick={() => handleOpenEditForm(product)}
+                  >
+                    <EditIcon />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="mobile-action-btn mobile-action-btn--delete"
+                    onClick={() => setPendingDelete(product)}
+                  >
+                    <DeleteIcon />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              </article>
+            ))
           )}
         </div>
       </div>
