@@ -122,7 +122,6 @@ const EMPTY_FORM = {
   category: '',
   brand: '',
   price: '',
-  stock: '',
   unit: 'pcs',
 }
 
@@ -388,7 +387,6 @@ export default function ProductPage({ loginData }) {
       category: product.category,
       brand: product.brand === '—' ? '' : product.brand,
       price: String(product.price),
-      stock: String(product.stock),
       unit: product.unit,
     })
     setShowForm(true)
@@ -411,7 +409,6 @@ export default function ProductPage({ loginData }) {
       category: formData.category || categoryNames[0] || '',
       brand: formData.brand.trim() || '—',
       price: Number.parseFloat(formData.price) || 0,
-      stock: Number.parseInt(formData.stock, 10) || 0,
       unit: formData.unit,
     }
 
@@ -432,7 +429,6 @@ export default function ProductPage({ loginData }) {
             ItemName: payload.name,
             Category: payload.category,
             SalePrice: payload.price,
-            StockQuantity: payload.stock,
             Unit: unitId,
           }),
         },
@@ -588,24 +584,6 @@ export default function ProductPage({ loginData }) {
                   step="0.01"
                   placeholder="0.00"
                   value={formData.price}
-                  onChange={handleFieldChange}
-                />
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="product-stock">
-                  {isEditing ? 'Stock Quantity' : 'Opening Stock'}{' '}
-                  <span className="required-mark">*</span>
-                </label>
-                <input
-                  id="product-stock"
-                  name="stock"
-                  type="number"
-                  required
-                  min="0"
-                  step="1"
-                  placeholder="0"
-                  value={formData.stock}
                   onChange={handleFieldChange}
                 />
               </div>

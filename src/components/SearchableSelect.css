@@ -161,6 +161,11 @@
   color: #0f172a;
 }
 
+.ss-option.is-highlighted {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
 .ss-option.is-selected {
   background: #f0fdfa;
   color: #0f766e;

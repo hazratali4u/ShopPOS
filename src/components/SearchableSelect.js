@@ -72,6 +72,7 @@ export default function SearchableSelect({
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const [highlightedIndex, setHighlightedIndex] = useState(0)
   const containerRef = useRef(null)
   const searchInputRef = useRef(null)
 
@@ -93,6 +94,14 @@ export default function SearchableSelect({
       opt.label.toLowerCase().includes(term),
     )
   }, [normalizedOptions, query])
+
+  useEffect(() => {
+    setHighlightedIndex((currentIndex) =>
+      filteredOptions.length === 0
+        ? 0
+        : Math.min(currentIndex, filteredOptions.length - 1),
+    )
+  }, [filteredOptions])
 
   useEffect(() => {
     if (!isOpen) return
@@ -124,7 +133,12 @@ export default function SearchableSelect({
   const handleToggle = () => {
     if (disabled) return
     setIsOpen((prev) => {
-      if (prev) setQuery('')
+      if (prev) {
+        setQuery('')
+      } else {
+        const selectedIndex = filteredOptions.findIndex((option) => option.value === value)
+        setHighlightedIndex(selectedIndex >= 0 ? selectedIndex : 0)
+      }
       return !prev
     })
   }
@@ -136,11 +150,34 @@ export default function SearchableSelect({
   }
 
   const handleSearchKeyDown = (event) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setHighlightedIndex((currentIndex) =>
+        filteredOptions.length === 0
+          ? 0
+          : Math.min(currentIndex + 1, filteredOptions.length - 1),
+      )
+      return
+    }
+
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setHighlightedIndex((currentIndex) => Math.max(currentIndex - 1, 0))
+      return
+    }
+
     if (event.key === 'Enter') {
       event.preventDefault()
-      if (filteredOptions.length > 0) {
-        handleSelect(filteredOptions[0].value)
+      if (filteredOptions.length > 0 && filteredOptions[highlightedIndex]) {
+        handleSelect(filteredOptions[highlightedIndex].value)
       }
+    }
+  }
+
+  const handleTriggerKeyDown = (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (!isOpen) handleToggle()
     }
   }
 
@@ -155,6 +192,7 @@ export default function SearchableSelect({
         type="button"
         className={`ss-trigger ${!selectedOption && !value ? 'is-placeholder' : ''}`}
         onClick={handleToggle}
+        onKeyDown={handleTriggerKeyDown}
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
@@ -178,6 +216,11 @@ export default function SearchableSelect({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleSearchKeyDown}
+              aria-activedescendant={
+                filteredOptions.length > 0
+                  ? `${id}-option-${highlightedIndex}`
+                  : undefined
+              }
             />
           </div>
 
@@ -185,13 +228,17 @@ export default function SearchableSelect({
             {filteredOptions.length === 0 ? (
               <li className="ss-empty">{emptyText}</li>
             ) : (
-              filteredOptions.map((opt) => {
+              filteredOptions.map((opt, index) => {
                 const isSelected = opt.value === value
                 return (
                   <li key={opt.value} role="option" aria-selected={isSelected}>
                     <button
+                      id={`${id}-option-${index}`}
                       type="button"
-                      className={`ss-option ${isSelected ? 'is-selected' : ''}`}
+                      className={`ss-option ${isSelected ? 'is-selected' : ''} ${
+                        highlightedIndex === index ? 'is-highlighted' : ''
+                      }`}
+                      onMouseEnter={() => setHighlightedIndex(index)}
                       onClick={() => handleSelect(opt.value)}
                     >
                       <span className="ss-option-label">{opt.label}</span>
