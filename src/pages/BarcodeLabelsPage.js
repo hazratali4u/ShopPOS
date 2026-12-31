@@ -11,6 +11,22 @@ function formatPKR(value) {
   }).format(Number(value) || 0)
 }
 
+// Deterministic barcode stripe pattern (thin/medium/thick bars) from the SKU.
+function buildBarcodeBars(value) {
+  const seed = String(value ?? '0')
+  let hash = 0
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0
+  }
+  if (hash === 0) hash = 7
+  const bars = []
+  for (let i = 0; i < 24; i += 1) {
+    hash = (hash * 1103515245 + 12345) >>> 0
+    bars.push((hash % 3) + 1)
+  }
+  return bars
+}
+
 export default function BarcodeLabelsPage({ loginData }) {
   const [products, setProducts] = useState([])
   const [selectedId, setSelectedId] = useState('')
@@ -68,6 +84,7 @@ export default function BarcodeLabelsPage({ loginData }) {
 
   const product = products.find((item) => String(item.id) === selectedId) ?? products[0]
   const count = Math.min(12, Math.max(1, Number(copies) || 1))
+  const barcodeBars = product ? buildBarcodeBars(product.sku) : []
 
   return (
     <section className="ui-page">
@@ -136,7 +153,15 @@ export default function BarcodeLabelsPage({ loginData }) {
               <div key={idx} className="barcode-card">
                 {showShop && <strong style={{ fontSize: 11.5, letterSpacing: '0.06em' }}>SHOP POS</strong>}
                 <span style={{ fontSize: 12.5, color: '#334155' }}>{product.name}</span>
-                <div className="barcode-bars" aria-hidden="true" />
+                <div className="barcode-bars" aria-hidden="true">
+                  {barcodeBars.map((weight, i) => (
+                    <div
+                      key={i}
+                      className="barcode-line"
+                      style={{ flexGrow: weight, flexBasis: 0 }}
+                    />
+                  ))}
+                </div>
                 <span className="ui-code" style={{ margin: '0 auto' }}>{product.sku}</span>
                 {showPrice && <strong style={{ fontSize: 13 }}>{formatPKR(product.price)}</strong>}
               </div>

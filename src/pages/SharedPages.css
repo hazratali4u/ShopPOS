@@ -1040,16 +1040,78 @@
 
 .barcode-bars {
   height: 44px;
-  background: repeating-linear-gradient(
-    90deg,
-    #0f172a 0 2px,
-    transparent 2px 4px,
-    #0f172a 4px 5px,
-    transparent 5px 8px,
-    #0f172a 8px 11px,
-    transparent 11px 13px
-  );
+  width: 100%;
+  display: flex;
+  align-items: stretch;
+  gap: 1px;
+  margin-top: 4px;
   border-radius: 2px;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.barcode-line {
+  min-width: 1px;
+  background: #0f172a;
+}
+
+/* Print: hide app chrome, show only barcode labels */
+@media print {
+  *,
+  ::before,
+  ::after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .sidebar,
+  .topbar,
+  .barcode-settings-card,
+  .ui-header,
+  .ui-card-head,
+  .no-print,
+  button,
+  select,
+  input {
+    display: none !important;
+  }
+  .ui-page {
+    margin: 0;
+    padding: 0;
+    gap: 0;
+  }
+  body {
+    background: #ffffff !important;
+  }
+  .content-area {
+    padding: 0 !important;
+  }
+  .ui-card {
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .ui-card-body {
+    padding: 0 !important;
+  }
+  .barcode-grid {
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 6px;
+    padding: 4px;
+  }
+  .barcode-card {
+    border: 1px dashed #cbd5e1 !important;
+    padding: 6px !important;
+    page-break-inside: avoid;
+  }
+  .barcode-bars {
+    height: 30px;
+    margin-top: 2px;
+  }
+  .barcode-line {
+    height: 100%;
+  }
 }
 
 .receipt-preview {
