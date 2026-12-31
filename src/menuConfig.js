@@ -71,7 +71,7 @@ export const MENU_ITEMS = [
           },
         ],
       },
-      { id: 'units-pricing', label: 'Units & Pricing', path: '/unitspricing' },
+      { id: 'units-pricing', label: 'Units', path: '/units' },
     ],
   },
   {
@@ -193,34 +193,50 @@ export const MENU_ITEMS = [
 
 // Convert the menu records returned by the login API into the nested shape
 // consumed by the sidebar. The API returns a flat list with parentId links.
+function getMenuField(menu, fieldName) {
+  const matchingEntry = Object.entries(menu || {}).find(
+    ([key]) => key.toLowerCase() === fieldName.toLowerCase(),
+  )
+  return matchingEntry?.[1]
+}
+
 export function createMenuItemsFromResponse(menuRecords) {
   if (!Array.isArray(menuRecords) || menuRecords.length === 0) {
     return []
   }
 
   const activeRecords = menuRecords
-    .filter((menu) => menu && Number(menu.IsActive ?? menu.isActive) === 0)
-    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+    .filter((menu) => menu && Number(getMenuField(menu, 'IsActive')) === 0)
+    .sort(
+      (a, b) =>
+        (getMenuField(a, 'SortOrder') ?? 0) - (getMenuField(b, 'SortOrder') ?? 0),
+    )
 
   const byId = new Map(
     activeRecords.map((menu) => [
-      menu.menuId,
+      getMenuField(menu, 'MenuId'),
       {
-        id: menu.menuKey,
-        label: menu.title,
-        ...(menu.iconName ? { icon: menu.iconName } : {}),
-        ...(menu.routePath ? { path: menu.routePath } : {}),
+        id: getMenuField(menu, 'MenuKey'),
+        label: getMenuField(menu, 'Title'),
+        ...(getMenuField(menu, 'IconName')
+          ? { icon: getMenuField(menu, 'IconName') }
+          : {}),
+        ...(getMenuField(menu, 'RoutePath')
+          ? { path: getMenuField(menu, 'RoutePath') }
+          : {}),
         children: [],
-        menuId: menu.menuId,
-        parentId: menu.parentId,
+        menuId: getMenuField(menu, 'MenuId'),
+        parentId: getMenuField(menu, 'ParentId'),
       },
     ]),
   )
 
   const roots = []
   for (const menu of activeRecords) {
-    const item = byId.get(menu.menuId)
-    const parent = menu.parentId == null ? null : byId.get(menu.parentId)
+    const menuId = getMenuField(menu, 'MenuId')
+    const parentId = getMenuField(menu, 'ParentId')
+    const item = byId.get(menuId)
+    const parent = parentId == null ? null : byId.get(parentId)
 
     if (parent) {
       parent.children.push(item)

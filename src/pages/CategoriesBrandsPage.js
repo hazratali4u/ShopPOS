@@ -72,6 +72,7 @@ export default function CategoriesBrandsPage({ loginData }) {
   const [isSaving, setIsSaving] = useState(false)
   const [editingRow, setEditingRow] = useState(null)
   const [togglingKey, setTogglingKey] = useState(null)
+  const [pendingToggle, setPendingToggle] = useState(null)
   const [reloadVersion, setReloadVersion] = useState(0)
 
   const isRowActive = (status) => String(status ?? '').trim().toLowerCase() === 'active'
@@ -190,12 +191,17 @@ export default function CategoriesBrandsPage({ loginData }) {
     else setBrandName(row.name)
   }
 
-  const handleToggleStatus = async (row, type) => {
+  const handleToggleStatus = (row, type) => {
+    setPendingToggle({ row, type })
+  }
+
+  const handleConfirmToggleStatus = async () => {
+    if (!pendingToggle || togglingKey !== null) return
+
+    const { row, type } = pendingToggle
     const isCategory = type === 'categories'
     const currentlyActive = isRowActive(row.status)
     const actionLabel = currentlyActive ? 'deactivate' : 'activate'
-
-    if (!window.confirm(`Are you sure you want to ${actionLabel} "${row.name}"?`)) return
 
     const rowKey = `${type}-${row.id}`
     const setError = isCategory ? setCategoryError : setBrandError
@@ -220,6 +226,7 @@ export default function CategoriesBrandsPage({ loginData }) {
       }
 
       setReloadVersion((version) => version + 1)
+      setPendingToggle(null)
     } catch (error) {
       setError(error.message || `Unable to ${actionLabel} ${isCategory ? 'category' : 'brand'}.`)
     } finally {
@@ -304,6 +311,52 @@ export default function CategoriesBrandsPage({ loginData }) {
           rows={brands}
           emptyText={isLoadingBrands ? 'Loading brands…' : brandError || 'No brands found.'}
         />
+      )}
+
+      {pendingToggle && (
+        <div
+          className="ui-confirm-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="status-dialog-title"
+          onClick={() => setPendingToggle(null)}
+        >
+          <div className="ui-confirm-dialog" onClick={(event) => event.stopPropagation()}>
+            <div className="ui-confirm-icon" aria-hidden="true">
+              {isRowActive(pendingToggle.row.status) ? <DeactivateIcon /> : <ActivateIcon />}
+            </div>
+            <h2 id="status-dialog-title">
+              {isRowActive(pendingToggle.row.status) ? 'Deactivate' : 'Activate'}{' '}
+              {pendingToggle.type === 'categories' ? 'category?' : 'brand?'}
+            </h2>
+            <p>
+              Are you sure you want to {isRowActive(pendingToggle.row.status) ? 'deactivate' : 'activate'}{' '}
+              <strong>{pendingToggle.row.name}</strong>?
+            </p>
+            <div className="ui-confirm-actions">
+              <button
+                type="button"
+                className="ui-btn ui-btn--secondary"
+                onClick={() => setPendingToggle(null)}
+                disabled={togglingKey !== null}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={`ui-btn ${isRowActive(pendingToggle.row.status) ? 'ui-btn--danger-solid' : 'ui-btn--success'}`}
+                onClick={handleConfirmToggleStatus}
+                disabled={togglingKey !== null}
+              >
+                {togglingKey !== null
+                  ? 'Updating…'
+                  : isRowActive(pendingToggle.row.status)
+                    ? 'Deactivate'
+                    : 'Activate'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </section>
   )

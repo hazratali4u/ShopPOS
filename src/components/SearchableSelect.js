@@ -177,7 +177,25 @@ export default function SearchableSelect({
   const handleTriggerKeyDown = (event) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
-      if (!isOpen) handleToggle()
+      const direction = event.key === 'ArrowDown' ? 1 : -1
+
+      if (!isOpen) {
+        const selectedIndex = normalizedOptions.findIndex(
+          (option) => option.value === value,
+        )
+        setHighlightedIndex(selectedIndex >= 0 ? selectedIndex : direction > 0 ? 0 : normalizedOptions.length - 1)
+        setIsOpen(true)
+        return
+      }
+
+      setHighlightedIndex((currentIndex) =>
+        normalizedOptions.length === 0
+          ? 0
+          : Math.max(
+              0,
+              Math.min(currentIndex + direction, normalizedOptions.length - 1),
+            ),
+      )
     }
   }
 

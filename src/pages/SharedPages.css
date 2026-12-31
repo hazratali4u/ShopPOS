@@ -399,6 +399,10 @@
   overflow: hidden;
 }
 
+.barcode-settings-card {
+  overflow: visible;
+}
+
 .ui-card-head {
   padding: 16px 20px;
   display: flex;

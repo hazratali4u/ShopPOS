@@ -3,126 +3,13 @@ import { apiGetRecord, apiInsertUpdate, isAbortError } from '../api/apiFetch.js'
 import SearchableSelect from '../components/SearchableSelect.js'
 import './ProductPage.css'
 
-const INITIAL_PRODUCTS = [
-  {
-    id: 1,
-    sku: 'POS-1001',
-    name: 'Wireless Barcode Scanner',
-    category: 'Hardware',
-    brand: 'Zebra',
-    price: 79.99,
-    stock: 24,
-    unit: 'pcs',
-  },
-  {
-    id: 2,
-    sku: 'POS-1002',
-    name: 'Thermal Receipt Paper (80mm)',
-    category: 'Supplies',
-    brand: 'Epson',
-    price: 18.5,
-    stock: 86,
-    unit: 'pack',
-  },
-  {
-    id: 3,
-    sku: 'BEV-2001',
-    name: 'Organic Green Tea (25 Bags)',
-    category: 'Beverages',
-    brand: 'Twinings',
-    price: 6.75,
-    stock: 42,
-    unit: 'box',
-  },
-  {
-    id: 4,
-    sku: 'BEV-2002',
-    name: 'Cold Brew Coffee Bottle',
-    category: 'Beverages',
-    brand: 'Stumptown',
-    price: 4.5,
-    stock: 8,
-    unit: 'bottle',
-  },
-  {
-    id: 5,
-    sku: 'SNK-3001',
-    name: 'Roasted Almonds (250g)',
-    category: 'Snacks',
-    brand: 'Blue Diamond',
-    price: 9.25,
-    stock: 31,
-    unit: 'pack',
-  },
-  {
-    id: 6,
-    sku: 'SNK-3002',
-    name: 'Dark Chocolate Bar (70%)',
-    category: 'Snacks',
-    brand: 'Lindt',
-    price: 5.4,
-    stock: 5,
-    unit: 'pcs',
-  },
-  {
-    id: 7,
-    sku: 'GRC-4001',
-    name: 'Extra Virgin Olive Oil (500ml)',
-    category: 'Grocery',
-    brand: 'Bertolli',
-    price: 14.9,
-    stock: 19,
-    unit: 'bottle',
-  },
-  {
-    id: 8,
-    sku: 'GRC-4002',
-    name: 'Basmati Rice (5kg)',
-    category: 'Grocery',
-    brand: 'Tilda',
-    price: 16.25,
-    stock: 0,
-    unit: 'bag',
-  },
-  {
-    id: 9,
-    sku: 'HHD-5001',
-    name: 'Liquid Dish Soap (750ml)',
-    category: 'Household',
-    brand: 'Dawn',
-    price: 5.99,
-    stock: 54,
-    unit: 'bottle',
-  },
-  {
-    id: 10,
-    sku: 'HHD-5002',
-    name: 'Kitchen Paper Towels (6 Rolls)',
-    category: 'Household',
-    brand: 'Bounty',
-    price: 12.8,
-    stock: 6,
-    unit: 'pack',
-  },
-]
-
-const UNITS = [
-  { id: 1, name: 'pcs' },
-  { id: 2, name: 'pack' },
-  { id: 3, name: 'box' },
-  { id: 4, name: 'bottle' },
-  { id: 5, name: 'bag' },
-  { id: 6, name: 'kg' },
-  { id: 7, name: 'liter' },
-]
-
 const EMPTY_FORM = {
   sku: '',
   name: '',
   category: '',
   brand: '',
   price: '',
-  unit: 'pcs',
+  unit: '',
 }
 
 function SearchIcon() {
@@ -223,13 +110,18 @@ function DeleteIcon() {
 }
 
 export default function ProductPage({ loginData }) {
-  const [products, setProducts] = useState(INITIAL_PRODUCTS)
+  const [products, setProducts] = useState([])
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true)
+  const [productError, setProductError] = useState('')
   const [apiCategories, setApiCategories] = useState([])
   const [isLoadingCategories, setIsLoadingCategories] = useState(true)
   const [categoryError, setCategoryError] = useState('')
   const [apiBrands, setApiBrands] = useState([])
   const [isLoadingBrands, setIsLoadingBrands] = useState(true)
   const [brandError, setBrandError] = useState('')
+  const [apiUnits, setApiUnits] = useState([])
+  const [isLoadingUnits, setIsLoadingUnits] = useState(true)
+  const [unitError, setUnitError] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [showForm, setShowForm] = useState(false)
@@ -238,11 +130,57 @@ export default function ProductPage({ loginData }) {
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [pendingDelete, setPendingDelete] = useState(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+  const [productsReloadVersion, setProductsReloadVersion] = useState(0)
 
   const isEditing = editingProductId !== null
 
   useEffect(() => {
     const controller = new AbortController()
+
+    const loadProducts = async () => {
+      setIsLoadingProducts(true)
+      setProductError('')
+
+      try {
+        const { data, ok, error } = await apiGetRecord(
+          { TypeID: '1', spName: 'uspGetItems' },
+          loginData,
+          { signal: controller.signal },
+        )
+
+        if (!ok) {
+          throw new Error(error || 'Unable to load products.')
+        }
+
+        const records = Array.isArray(data?.[0]) ? data[0] : []
+        if (!controller.signal.aborted) {
+          setProducts(
+            records.map((item) => ({
+              id: item.ItemId,
+              categoryId: item.CategoryId,
+              brandId: item.BrandId,
+              unitId: item.Unit,
+              sku: item.SKU || '',
+              name: item.ItemName || '',
+              category: item.Category || '—',
+              brand: item.Brand || '—',
+              price: Number(item.SalePrice) || 0,
+              unit: String(item.Unit ?? '—'),
+            })),
+          )
+        }
+      } catch (error) {
+        if (!isAbortError(error) && !controller.signal.aborted) {
+          setProductError(error.message || 'Unable to load products.')
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoadingProducts(false)
+        }
+      }
+    }
 
     const loadDropdown = async ({ spName, mapRow, setItems, setLoading, setError, label }) => {
       setLoading(true)
@@ -274,6 +212,8 @@ export default function ProductPage({ loginData }) {
       }
     }
 
+    loadProducts()
+
     loadDropdown({
       spName: 'uspGetCategories',
       mapRow: (category) => ({
@@ -300,8 +240,21 @@ export default function ProductPage({ loginData }) {
       label: 'brands',
     })
 
+    loadDropdown({
+      spName: 'uspGetUnits',
+      mapRow: (unit) => ({
+        id: unit.UnitId ?? unit.Id ?? unit.ID,
+        name: unit.UnitName ?? unit.Name ?? unit.ShortName ?? String(unit.Unit ?? ''),
+        status: unit.Status,
+      }),
+      setItems: setApiUnits,
+      setLoading: setIsLoadingUnits,
+      setError: setUnitError,
+      label: 'units',
+    })
+
     return () => controller.abort()
-  }, [loginData])
+  }, [loginData, productsReloadVersion])
 
   useEffect(() => {
     if (!pendingDelete) return
@@ -323,6 +276,14 @@ export default function ProductPage({ loginData }) {
     () => apiBrands.map((b) => b.name),
     [apiBrands],
   )
+
+  const unitNamesById = useMemo(
+    () => new Map(apiUnits.map((unit) => [Number(unit.id), unit.name])),
+    [apiUnits],
+  )
+
+  const getUnitLabel = (unitId) =>
+    unitNamesById.get(Number(unitId)) || String(unitId ?? '—')
 
   const filterCategoryOptions = useMemo(
     () => [
@@ -374,6 +335,7 @@ export default function ProductPage({ loginData }) {
       ...EMPTY_FORM,
       category: categoryNames[0] ?? '',
       brand: brandNames[0] ?? '',
+      unit: apiUnits[0]?.id ? String(apiUnits[0].id) : '',
     })
     setShowForm(true)
   }
@@ -387,7 +349,7 @@ export default function ProductPage({ loginData }) {
       category: product.category,
       brand: product.brand === '—' ? '' : product.brand,
       price: String(product.price),
-      unit: product.unit,
+      unit: String(product.unitId ?? ''),
     })
     setShowForm(true)
   }
@@ -412,8 +374,16 @@ export default function ProductPage({ loginData }) {
       unit: formData.unit,
     }
 
-    const unitId =
-      UNITS.find((u) => u.name.toLowerCase() === String(payload.unit).toLowerCase())?.id ?? 1
+    const unitId = Number(formData.unit) || 0
+    payload.unit = getUnitLabel(unitId)
+    payload.unitId = unitId
+    const categoryId =
+      apiCategories.find((category) => String(category.name) === String(payload.category))?.id ?? 0
+    const brandId =
+      apiBrands.find((brand) => String(brand.name) === String(payload.brand))?.id ?? 0
+    payload.categoryId = categoryId
+    payload.brandId = brandId
+    const itemId = isEditing ? Number(editingProductId) : 0
 
     setSaveError('')
     setIsSaving(true)
@@ -424,10 +394,11 @@ export default function ProductPage({ loginData }) {
           TypeID: isEditing ? 2 : 1,
           spName: 'dbo.uspInsertUpdateItem',
           JsonString: JSON.stringify({
-            ItemId: isEditing ? editingProductId : 0,
+            ItemId: itemId,
             SKU: payload.sku,
             ItemName: payload.name,
-            Category: payload.category,
+            CategoryId: categoryId,
+            BrandId: brandId,
             SalePrice: payload.price,
             Unit: unitId,
           }),
@@ -467,10 +438,33 @@ export default function ProductPage({ loginData }) {
     }
   }
 
-  const handleConfirmDelete = () => {
-    if (!pendingDelete) return
-    setProducts((prev) => prev.filter((item) => item.id !== pendingDelete.id))
-    setPendingDelete(null)
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete || isDeleting) return
+
+    setDeleteError('')
+    setIsDeleting(true)
+
+    try {
+      const { ok, error } = await apiInsertUpdate(
+        {
+          TypeID: 3,
+          spName: 'dbo.uspInsertUpdateItem',
+          JsonString: JSON.stringify({ ItemId: Number(pendingDelete.id) }),
+        },
+        loginData,
+      )
+
+      if (!ok) {
+        throw new Error(error || 'Unable to delete product.')
+      }
+
+      setPendingDelete(null)
+      setProductsReloadVersion((version) => version + 1)
+    } catch (error) {
+      setDeleteError(error.message || 'Unable to delete product.')
+    } finally {
+      setIsDeleting(false)
+    }
   }
 
   if (showForm) {
@@ -595,13 +589,15 @@ export default function ProductPage({ loginData }) {
                   name="unit"
                   value={formData.unit}
                   onChange={handleFieldChange}
+                  disabled={isLoadingUnits}
                 >
-                  {UNITS.map((unit) => (
-                    <option key={unit.id} value={unit.name}>
+                  {apiUnits.map((unit) => (
+                    <option key={unit.id} value={unit.id}>
                       {unit.name}
                     </option>
                   ))}
                 </select>
+                {unitError && <small className="product-form-error">{unitError}</small>}
               </div>
             </div>
 
@@ -702,7 +698,19 @@ export default function ProductPage({ loginData }) {
               </tr>
             </thead>
             <tbody>
-              {filteredProducts.length === 0 ? (
+              {isLoadingProducts ? (
+                <tr>
+                  <td colSpan={7} className="product-empty">
+                    Loading products…
+                  </td>
+                </tr>
+              ) : productError ? (
+                <tr>
+                  <td colSpan={7} className="product-empty" role="alert">
+                    {productError}
+                  </td>
+                </tr>
+              ) : filteredProducts.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="product-empty">
                     No products match your search or filter.
@@ -720,7 +728,7 @@ export default function ProductPage({ loginData }) {
                       <span className="cell-category">{product.category}</span>
                     </td>
                     <td className="cell-brand">{product.brand}</td>
-                    <td className="cell-unit">{product.unit}</td>
+                    <td className="cell-unit">{getUnitLabel(product.unitId)}</td>
                     <td className="cell-actions">
                       <div className="action-group">
                         <button
@@ -751,7 +759,11 @@ export default function ProductPage({ loginData }) {
         </div>
 
         <div className="product-mobile-list">
-          {filteredProducts.length === 0 ? (
+          {isLoadingProducts ? (
+            <div className="product-empty">Loading products…</div>
+          ) : productError ? (
+            <div className="product-empty" role="alert">{productError}</div>
+          ) : filteredProducts.length === 0 ? (
             <div className="product-empty">
               No products match your search or filter.
             </div>
@@ -760,7 +772,7 @@ export default function ProductPage({ loginData }) {
               <article key={product.id} className="product-mobile-card">
                 <div className="mobile-card-top">
                   <h2 className="mobile-card-name">{product.name}</h2>
-                  <span className="cell-unit">{product.unit}</span>
+                  <span className="cell-unit">{getUnitLabel(product.unitId)}</span>
                 </div>
 
                 <div className="mobile-card-meta">
@@ -814,11 +826,17 @@ export default function ProductPage({ loginData }) {
               <strong>{pendingDelete.name}</strong> ({pendingDelete.sku}) from
               the product list?
             </p>
+            {deleteError && (
+              <p className="product-form-error" role="alert">
+                {deleteError}
+              </p>
+            )}
             <div className="confirm-actions">
               <button
                 type="button"
                 className="btn-secondary"
                 onClick={() => setPendingDelete(null)}
+                disabled={isDeleting}
               >
                 Cancel
               </button>
@@ -826,8 +844,9 @@ export default function ProductPage({ loginData }) {
                 type="button"
                 className="btn-danger"
                 onClick={handleConfirmDelete}
+                disabled={isDeleting}
               >
-                Delete
+                {isDeleting ? 'Deleting…' : 'Delete'}
               </button>
             </div>
           </div>

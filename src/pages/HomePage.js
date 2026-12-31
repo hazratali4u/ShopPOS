@@ -26,7 +26,7 @@ import StockValuationPage from './StockValuationPage.js'
 import StoreProfilePage from './StoreProfilePage.js'
 import SuppliersPage from './SuppliersPage.js'
 import TaxProfitPage from './TaxProfitPage.js'
-import UnitsPricingPage from './UnitsPricingPage.js'
+import UnitsPage from './UnitsPage.js'
 import './HomePage.css'
 
 function renderActivePage(activeId, onNavigate, loginData) {
@@ -44,13 +44,13 @@ function renderActivePage(activeId, onNavigate, loginData) {
     case 'products-categories':
       return <CategoriesBrandsPage loginData={loginData} />
     case 'products-barcodes':
-      return <BarcodeLabelsPage />
+      return <BarcodeLabelsPage loginData={loginData} />
     case 'stock-low':
       return <LowStockAlertsPage />
     case 'stock-adjust':
       return <StockAdjustmentsPage />
     case 'units-pricing':
-      return <UnitsPricingPage />
+      return <UnitsPage loginData={loginData} />
     case 'po-all':
       return <PurchaseOrdersPage />
     case 'po-receive':

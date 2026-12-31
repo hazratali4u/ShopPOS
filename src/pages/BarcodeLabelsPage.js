@@ -1,15 +1,72 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { PageHeader } from '../components/PageWidgets.js'
-import { POS_CATALOG, formatPKR } from '../data/sampleData.js'
+import { apiGetRecord, isAbortError } from '../api/apiFetch.js'
+import SearchableSelect from '../components/SearchableSelect.js'
 
-export default function BarcodeLabelsPage() {
-  const [selectedId, setSelectedId] = useState(String(POS_CATALOG[0].id))
+function formatPKR(value) {
+  return new Intl.NumberFormat('en-PK', {
+    style: 'currency',
+    currency: 'PKR',
+    maximumFractionDigits: 0,
+  }).format(Number(value) || 0)
+}
+
+export default function BarcodeLabelsPage({ loginData }) {
+  const [products, setProducts] = useState([])
+  const [selectedId, setSelectedId] = useState('')
+  const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [copies, setCopies] = useState(4)
   const [showPrice, setShowPrice] = useState(true)
   const [showShop, setShowShop] = useState(true)
   const [labelSize, setLabelSize] = useState('50 × 25 mm')
 
-  const product = POS_CATALOG.find((p) => String(p.id) === selectedId) ?? POS_CATALOG[0]
+  useEffect(() => {
+    const controller = new AbortController()
+
+    const loadProducts = async () => {
+      setIsLoading(true)
+      setLoadError('')
+
+      try {
+        const { data, ok, error } = await apiGetRecord(
+          { TypeID: '2', spName: 'uspGetItems' },
+          loginData,
+          { signal: controller.signal },
+        )
+
+        if (!ok) {
+          throw new Error(error || 'Unable to load products.')
+        }
+
+        const records = Array.isArray(data?.[0]) ? data[0] : []
+        const loadedProducts = records.map((item) => ({
+          id: item.ItemId,
+          name: item.ItemName || '',
+          sku: item.SKU || String(item.ItemId ?? ''),
+          price: Number(item.SalePrice) || 0,
+        }))
+
+        if (!controller.signal.aborted) {
+          setProducts(loadedProducts)
+          setSelectedId((currentId) => currentId || String(loadedProducts[0]?.id ?? ''))
+        }
+      } catch (error) {
+        if (!isAbortError(error) && !controller.signal.aborted) {
+          setLoadError(error.message || 'Unable to load products.')
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false)
+        }
+      }
+    }
+
+    loadProducts()
+    return () => controller.abort()
+  }, [loginData])
+
+  const product = products.find((item) => String(item.id) === selectedId) ?? products[0]
   const count = Math.min(12, Math.max(1, Number(copies) || 1))
 
   return (
@@ -20,15 +77,27 @@ export default function BarcodeLabelsPage() {
         </button>
       </PageHeader>
 
-      <div className="ui-card">
+      <div className="ui-card barcode-settings-card">
         <div className="ui-card-head"><h2>Label Generator Settings</h2></div>
         <div className="ui-card-body">
           <div className="ui-form-grid">
             <div className="ui-field">
               <label htmlFor="bc-product">Product</label>
-              <select id="bc-product" className="ui-select" value={selectedId} onChange={(e) => setSelectedId(e.target.value)}>
-                {POS_CATALOG.map((p) => <option key={p.id} value={p.id}>{p.sku} — {p.name}</option>)}
-              </select>
+              <SearchableSelect
+                id="bc-product"
+                options={products.map((productItem) => ({
+                  value: String(productItem.id),
+                  label: productItem.name,
+                }))}
+                value={selectedId}
+                onChange={setSelectedId}
+                placeholder={isLoading ? 'Loading products…' : 'Select product…'}
+                searchPlaceholder="Search products…"
+                emptyText={loadError || 'No products found.'}
+                disabled={isLoading || products.length === 0}
+                ariaLabel="Product"
+              />
+              {loadError && <p role="alert">{loadError}</p>}
             </div>
             <div className="ui-field">
               <label htmlFor="bc-size">Sticker Size</label>
@@ -63,7 +132,7 @@ export default function BarcodeLabelsPage() {
         <div className="ui-card-head"><h2>Preview ({count} labels)</h2></div>
         <div className="ui-card-body">
           <div className="barcode-grid">
-            {Array.from({ length: count }).map((_, idx) => (
+            {product && Array.from({ length: count }).map((_, idx) => (
               <div key={idx} className="barcode-card">
                 {showShop && <strong style={{ fontSize: 11.5, letterSpacing: '0.06em' }}>SHOP POS</strong>}
                 <span style={{ fontSize: 12.5, color: '#334155' }}>{product.name}</span>
